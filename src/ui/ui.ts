@@ -12,6 +12,8 @@ import { play } from '../game/sfx';
 import { openSettings } from './start';
 import { COMPANIONS, COMPANIONS_PLANNED, CompanionDef, CompanionSkill } from '../data/companions';
 
+const LOCK_IMG = '<img class="lock-img" src="art/ui/menu/lock.png" alt="locked" draggable="false">';
+
 type Tab = 'hero' | 'gear' | 'party' | 'dreams';
 type GearCat = 'weapon' | 'armour' | 'charm' | 'material';
 const CATS: { id: GearCat; name: string; slots: SlotId[] }[] = [
@@ -145,7 +147,7 @@ export class Ui {
       const iconSrc = (UI_ICONS as Record<string, string>)[d.id];
       if (!d.implemented || !unlocked) {
         return `<div class="card skill locked">
-          <div class="skill-ico">${iconSrc ? icon(iconSrc) : '<span class="lock">🔒</span>'}</div>
+          <div class="skill-ico">${iconSrc ? icon(iconSrc) : LOCK_IMG}</div>
           <div class="grow"><b>${d.name}</b><small>${d.desc}</small>
           <small class="muted">${!d.implemented ? `Unlocks at level ${d.unlock} · coming in a later build` : `Unlocks at level ${d.unlock}`}</small></div></div>`;
       }
@@ -161,7 +163,7 @@ export class Ui {
       const rank = m.rank(p.id);
       const iconSrc = (UI_ICONS as Record<string, string>)[p.id];
       if (!p.implemented) {
-        return `<div class="card skill locked"><div class="skill-ico"><span class="lock">🔒</span></div>
+        return `<div class="card skill locked"><div class="skill-ico">${LOCK_IMG}</div>
           <div class="grow"><b>${p.name}</b><small>${p.desc}</small><small class="muted">Coming in a later build</small></div></div>`;
       }
       return `<div class="card skill"><div class="skill-ico">${iconSrc ? icon(iconSrc) : ''}</div>
@@ -197,7 +199,7 @@ export class Ui {
     const eq = this.m.isEquipped(it) ? '<span class="eq">E</span>' : '';
     const better = !this.m.isEquipped(it) && this.isUpgrade(it) ? '<span class="better">▲</span>' : '';
     const count = qty(it) > 1 ? `<span class="qty">×${qty(it)}</span>` : '';
-    return `<button class="tile${sel}" style="--r:${color}" data-act="select" data-id="${it.id}" ${extra}>
+    return `<button class="tile r-${it.rarity}${sel}" style="--r:${color}" data-act="select" data-id="${it.id}" ${extra}>
       ${ic ? icon(ic, 'tile-ico') : s.icon}<span class="tile-lvl">${it.ilvl}</span><span class="tile-up">${it.up ? '+' + it.up : ''}</span>${eq}${better}${count}</button>`;
   }
 
@@ -238,7 +240,7 @@ export class Ui {
         const label = open ? `<b>${z.itemPrefix}</b><small>${z.name}</small>` : `<b>???</b><small>${z.name}</small>`;
         return `<div class="coll-label">${label}</div>${RARITY_ORDER.map((r) => this.collCell(slot, zi, r, open)).join('')}`;
       }).join('');
-      const later = `<div class="coll-label"><b>???</b><small>More dreams soon</small></div>${RARITY_ORDER.map(() => '<div class="cell locked"><span class="lock-ico">🔒</span></div>').join('')}`;
+      const later = `<div class="coll-label"><b>???</b><small>More dreams soon</small></div>${RARITY_ORDER.map(() => `<div class="cell locked">${LOCK_IMG}</div>`).join('')}`;
       body = `${pieces}<div class="coll">${'<div class="coll-corner">Dream</div>' + head + rows + later}</div>
         <div class="legend"><span><i class="lg owned"></i>Found</span><span><i class="lg seen"></i>Found before</span><span><i class="lg missing"></i>Not found yet</span></div>`;
     }
@@ -262,7 +264,7 @@ export class Ui {
   }
 
   private collCell(slot: SlotId, zone: number, rarity: string, open: boolean): string {
-    if (!open) return '<div class="cell locked"><span class="lock-ico">🔒</span></div>';
+    if (!open) return `<div class="cell locked">${LOCK_IMG}</div>`;
     const m = this.m;
     const k = collectKey({ slot, zone, rarity: rarity as Item['rarity'] });
     const items = m.itemsOf(k);
@@ -273,7 +275,7 @@ export class Ui {
     const hint = state === 'missing' ? (rarity === 'lucid' ? 'Fuse' : rarity === 'nightmare' ? 'Forge' : '') : '';
     const ic = (UI_ICONS as Record<string, string>)[slot];
     const name = `${RARITIES[rarity as Item['rarity']].name} ${ZONES[zone].itemPrefix} ${slotDef(slot).noun}`;
-    return `<button class="cell ${state}${this.cell === k ? ' sel' : ''}" style="--r:${RARITIES[rarity as Item['rarity']].color}" data-act="cell" data-key="${k}" aria-label="${name}">
+    return `<button class="cell r-${rarity} ${state}${this.cell === k ? ' sel' : ''}" style="--r:${RARITIES[rarity as Item['rarity']].color}" data-act="cell" data-key="${k}" aria-label="${name}">
       ${ic ? icon(ic, 'cell-ico') : ''}${total > 1 ? `<span class="qty">×${total}</span>` : ''}${worn ? '<span class="eq">E</span>' : ''}${better ? '<span class="better">▲</span>' : ''}${hint ? `<span class="cell-hint">${hint}</span>` : ''}</button>`;
   }
 
@@ -695,7 +697,7 @@ export class Ui {
     modal.hidden = false;
     $('#moon-claim').addEventListener('click', () => {
       const got = this.claimAndShow();
-      modal.innerHTML = `<div class="sheet night"><div class="moon-title">🌙 <b>The moon left you…</b></div>${got}${this.moonRow()}<button class="btn wide" id="moon-ok">Lovely</button></div>`;
+      modal.innerHTML = `<div class="sheet night"><div class="moon-title"><img class="moon-ico" src="art/ui/menu/moon_gift.png" alt=""><b>The moon left you…</b></div>${got}${this.moonRow()}<button class="btn wide" id="moon-ok">Lovely</button></div>`;
       $('#moon-ok').addEventListener('click', () => (modal.hidden = true));
     });
   }
@@ -708,8 +710,8 @@ export class Ui {
       .join(' ');
     const modal = $('#modal');
     modal.innerHTML = `<div class="sheet ${res.slept ? 'night' : ''}">
-      <div class="moon">${res.slept ? '🌙' : '✨'}</div>
-      <h2>${title}</h2>
+      <img class="welcome-art" src="art/ui/welcome_back.jpg" alt="" draggable="false">
+      <h2 class="banner">${title}</h2>
       <p class="muted">${formatDuration(res.awaySeconds)} away${res.capped ? ` · progress is kept for up to ${res.capHours}h` : ''}</p>
       <div class="rewards">
         <div><span>Monsters</span><b>${fmt(r.kills)}</b></div>
@@ -731,7 +733,7 @@ export class Ui {
         return;
       }
       const got = this.claimAndShow();
-      modal.innerHTML = `<div class="sheet night"><div class="moon-title">🌙 <b>The moon left you…</b></div>${got}${this.moonRow()}<button class="btn wide" id="moon-ok">Lovely</button></div>`;
+      modal.innerHTML = `<div class="sheet night"><div class="moon-title"><img class="moon-ico" src="art/ui/menu/moon_gift.png" alt=""><b>The moon left you…</b></div>${got}${this.moonRow()}<button class="btn wide" id="moon-ok">Lovely</button></div>`;
       $('#moon-ok').addEventListener('click', () => (modal.hidden = true));
     });
   }

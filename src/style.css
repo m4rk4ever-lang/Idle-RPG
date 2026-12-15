@@ -293,3 +293,43 @@ h3 small { font-weight: normal; color: var(--muted); font-size: 12px; }
 .stage-nav { margin: 8px 0 4px; }
 .stage-nav .auto { font-size: 13px; }
 .stage-nav .auto input { width: 20px; height: 20px; accent-color: var(--lavender); }
+
+/* Art UI kit (Nano Banana sheet F): 9-slice pieces from public/art/ui/kit */
+.btn:not(.ghost) { background: none; box-shadow: none; border-style: solid; border-width: 14px 16px; padding: 0 2px;
+  border-image: url(/art/ui/kit/button.png) 30 34 fill / 14px 16px stretch; min-height: 34px; color: #4a3f8f; text-shadow: 0 1px 0 rgba(255,255,255,.6); }
+.btn:not(.ghost):active { transform: none; box-shadow: none; border-image-source: url(/art/ui/kit/button_pressed.png); color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.25); }
+.btn:not(.ghost):disabled { background: none; box-shadow: none; border-image-source: url(/art/ui/kit/button_disabled.png); color: #8d8a9c; text-shadow: none; }
+.btn.small:not(.ghost) { border-width: 11px 13px; padding: 0 1px; min-height: 28px; border-image-width: 11px 13px; }
+.btn.wide:not(.ghost) { padding: 0 6px; min-height: 44px; }
+.sheet { border: 22px solid transparent; border-image: url(/art/ui/kit/panel.png) 44 fill / 22px stretch; box-shadow: none; padding: 4px; border-radius: 0;
+  background: none; filter: drop-shadow(0 6px 0 rgba(49, 42, 92, .35)); }
+.sheet.night { background: none; }
+#tabs button { background: none; border: 0; border-image: url(/art/ui/kit/tab.png) 24 28 4 fill / 12px 14px 2px stretch; color: #e9e4ff; border-radius: 0; }
+#tabs button.active { background: none; border-image-source: url(/art/ui/kit/tab_active.png); border-image-slice: 40 30 4 fill; border-image-width: 18px 14px 2px; color: var(--indigo); }
+.tile:not(.empty), .cell.owned { border: 0; background: url(/art/ui/kit/frame_common.png) center / 100% 100% no-repeat; }
+.tile.r-rare, .cell.owned.r-rare { background-image: url(/art/ui/kit/frame_rare.png); }
+.tile.r-epic, .cell.owned.r-epic { background-image: url(/art/ui/kit/frame_epic.png); }
+.tile.r-lucid, .cell.owned.r-lucid { background-image: url(/art/ui/kit/frame_lucid.png); }
+.tile.r-nightmare, .cell.owned.r-nightmare { background-image: url(/art/ui/kit/frame_nightmare.png); }
+.tile-ico, .cell-ico { width: 66%; height: 66%; }
+.banner { background: url(/art/ui/kit/banner.png) center / 100% 100% no-repeat; padding: 26px 40px 18px; margin: 4px -8px 2px; font-size: 19px; color: var(--indigo); }
+.welcome-art { width: 100%; max-height: 190px; object-fit: cover; object-position: 50% 45%; border-radius: 14px; display: block; }
+
+/* Menu icons (sheet K) */
+.hud-icon img { width: 24px; height: 24px; object-fit: contain; }
+#hud-moon:not([hidden]) { background: rgba(255, 226, 122, .3); }
+.icon-btn.art { background: none; width: 38px; height: 38px; padding: 0; }
+.icon-btn.art img { width: 100%; height: 100%; object-fit: contain; }
+.set-row .set-ico { flex: none; width: 30px; }
+.set-row .set-ico img { width: 30px; height: 30px; object-fit: contain; }
+.set-row > span:nth-child(2) { flex: 1; }
+.section-title.with-ico { display: flex; align-items: center; gap: 6px; }
+.section-title.with-ico img { width: 28px; height: 28px; object-fit: contain; }
+.lock-img { width: 60%; height: 60%; object-fit: contain; opacity: .75; }
+.skill-ico .lock-img { width: 70%; height: 70%; }
+.moon-ico { width: 30px; height: 30px; object-fit: contain; vertical-align: middle; margin-right: 6px; }
+.intro-art { aspect-ratio: 1; }
+.title-screen .title-buttons { margin-top: auto; }
+.title-screen .title-top { margin-bottom: 12px; }
+.title-sub { text-shadow: 0 1px 3px rgba(49, 42, 92, .9); color: #fff; }
+.title-name { text-shadow: 0 3px 0 #5d54b8, 0 0 14px rgba(49, 42, 92, .6); }

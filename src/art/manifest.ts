@@ -14,15 +14,15 @@ export const STRIPS: StripDef[] = [
   { key: 'mon_sock_puppet', url: 'art/monsters/sock_puppet_strip.png', frames: 4 },
   { key: 'mon_gummy_bear', url: 'art/monsters/gummy_bear_strip.png', frames: 4 },
   { key: 'mon_grand_fluff', url: 'art/monsters/grand_fluff_strip.png', frames: 4 },
+  { key: 'mon_licorice_snake', url: 'art/monsters/licorice_snake_strip.png', frames: 4 },
+  { key: 'mon_tin_soldier', url: 'art/monsters/tin_soldier_strip.png', frames: 4 },
+  { key: 'mon_windup_mouse', url: 'art/monsters/windup_mouse_strip.png', frames: 4 },
+  { key: 'mon_general_tinbucket', url: 'art/monsters/general_tinbucket_strip.png', frames: 4 },
 ];
 
 export const IMAGES: Record<string, string> = {
-  mon_licorice_snake: 'art/monsters/licorice_snake.png',
   mon_queen_gumdrop: 'art/monsters/queen_gumdrop.png',
-  // act 1, zones 3–4 (art prompts N and P); placeholders are drawn until these exist
-  mon_tin_soldier: 'art/monsters/tin_soldier.png',
-  mon_windup_mouse: 'art/monsters/windup_mouse.png',
-  mon_general_tinbucket: 'art/monsters/general_tinbucket.png',
+  // act 1, zone 4 (art prompt P); placeholders are drawn until these exist
   mon_shadow_hand: 'art/monsters/shadow_hand.png',
   mon_closet_monster: 'art/monsters/closet_monster.png',
   mon_brom: 'art/monsters/brom_boss.png',
@@ -44,9 +44,6 @@ export const IMAGES: Record<string, string> = {
  * the scene draws a placeholder instead. Remove a key here once its file is in public/art.
  */
 export const ART_PENDING = new Set<string>([
-  'mon_tin_soldier',
-  'mon_windup_mouse',
-  'mon_general_tinbucket',
   'mon_shadow_hand',
   'mon_closet_monster',
   'mon_brom',
@@ -55,7 +52,7 @@ export const ART_PENDING = new Set<string>([
   'comp_crinkle',
   'comp_moira',
   ...['lantern_fish', 'mist_crab', 'captain_crinkle', 'drift_jelly', 'comet_eel', 'sea_moon', 'ghost_gull', 'anchor_lobster', 'old_rust', 'blind_glowfish', 'hush_ray', 'moira'].map((m) => `mon_${m}`),
-  ...['toy_attic', 'the_nightlight', 'moon_pier', 'star_sea', 'wreck_garden', 'the_deep'].flatMap((z) => ['sky', 'far', 'mid', 'ground'].map((l) => `bg_${z}_${l}`)),
+  ...['the_nightlight', 'moon_pier', 'star_sea', 'wreck_garden', 'the_deep'].flatMap((z) => ['sky', 'far', 'mid', 'ground'].map((l) => `bg_${z}_${l}`)),
 ]);
 
 export const BG_LAYERS = ['sky', 'far', 'mid', 'ground'] as const;
