@@ -36,7 +36,8 @@ export class Ui {
   private selected: string | null = null;
   private cat: GearCat = 'weapon';
   private piece: SlotId = 'helm'; // which armour piece the Armour category shows
-  private cell: string | null = null; // open collection entry (slot|zone|rarity)
+  private cell: string | null = null;
+  private fuseArmed = 0; // time of the first tap on "Fuse all"; a second tap within 4 s fuses // open collection entry (slot|zone|rarity)
   private dirty = true;
   private lastHtml = '';
   private lastSheet = '';
@@ -245,11 +246,19 @@ export class Ui {
     return `
       <h3 class="section-title">Equipped</h3>
       <div class="tiles eqrow">${equipped}</div>
-      <div class="row between section-title"><h3>Collection</h3><span class="${full ? 'full' : 'muted'}">Bag ${m.bagCount}/${B.gear.inventoryCap}</span></div>
+      <div class="row between section-title"><h3>Collection</h3><span class="row gap">${this.fuseAllButton()}<span class="${full ? 'full' : 'muted'}">Bag ${m.bagCount}/${B.gear.inventoryCap}</span></span></div>
       ${full ? '<p class="warn">Bag full: new kinds of items turn into Dreamdust. Fuse to make room (copies of an item you already have still stack).</p>' : ''}
       <div class="chips">${chips}</div>
       ${body}
       <p class="muted hint">Every item has its own spot: one row per dream, one column per tier. Tap a spot to see what you own there, or where to find it. ×N = copies, E = worn, ▲ = stronger than what you wear.</p>`;
+  }
+
+  /** Fuse every spare set of three in one go; a second tap confirms. Worn items are never used. */
+  private fuseAllButton(): string {
+    const n = this.m.fusableSets();
+    if (!n) return '';
+    const armed = Date.now() - this.fuseArmed < 4000;
+    return `<button class="btn small ${armed ? 'danger' : ''}" data-act="fuseall">${armed ? `Fuse ${n} set${n === 1 ? '' : 's'}? Tap again` : `Fuse all (${n})`}</button>`;
   }
 
   private collCell(slot: SlotId, zone: number, rarity: string, open: boolean): string {
@@ -526,6 +535,26 @@ export class Ui {
       case 'upgrade':
         this.selected = m.upgrade(id)?.id ?? this.selected;
         break;
+      case 'fuseall': {
+        if (Date.now() - this.fuseArmed > 4000) {
+          this.fuseArmed = Date.now();
+          setTimeout(() => {
+            this.dirty = true;
+            this.render(); // drop back to the normal label if not confirmed
+          }, 4100);
+          break;
+        }
+        this.fuseArmed = 0;
+        const made = m.fuseAll();
+        const parts = RARITY_ORDER.filter((r) => made[r]).map((r) => `${made[r]}× ${RARITIES[r].name}`);
+        if (parts.length) {
+          play('gift');
+          this.toast(`Fused into ${parts.join(', ')}. Worn items were left alone.`, '✨');
+        }
+        this.cell = null;
+        this.selected = null;
+        break;
+      }
       case 'fuse': {
         const res = m.fuse(id);
         if (res) {
@@ -607,6 +636,12 @@ export class Ui {
     if (!this.hintTimer && this.hintQueue.length && $('#modal').hidden) this.nextHint();
   }
 
+  /** Show a message right away, before any waiting tips. */
+  private toast(text: string, ico = '💡') {
+    this.hintQueue.unshift(`${ico}\u0000${text}`);
+    this.nextHint();
+  }
+
   private nextHint() {
     const t = $('#toast');
     clearTimeout(this.hintTimer);
@@ -616,7 +651,8 @@ export class Ui {
       t.hidden = true;
       return;
     }
-    t.innerHTML = `<span class="toast-ico">💡</span><span>${text}</span>`;
+    const [ico, msg] = text.includes('\u0000') ? text.split('\u0000') : ['💡', text];
+    t.innerHTML = `<span class="toast-ico">${ico}</span><span>${msg}</span>`;
     t.hidden = false;
     this.hintTimer = window.setTimeout(() => this.nextHint(), 6500);
   }

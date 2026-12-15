@@ -1,4 +1,4 @@
-import { B, FUSION_COUNT, FUSION_MAX, RARITY_ORDER, SlotId } from '../data/balance';
+import { B, FUSION_COUNT, FUSION_MAX, RARITY_ORDER, RarityId, SlotId } from '../data/balance';
 import { DREAMKNIGHT_PASSIVES, DREAMKNIGHT_SKILLS, ActiveSkillDef } from '../data/skills';
 import { BonusKind, COMPANIONS, CompanionSkill, MAX_PARTY, companionDef } from '../data/companions';
 import { LAST_ZONE, MonsterDef, STAGES, ZONES, ZoneDef, blockBossStage, eliteChance, isBossStage, monsterLevel, monsterStats, stageGroup } from '../data/zones';
@@ -345,11 +345,11 @@ export class GameModel extends Emitter {
     return this.s.collected.includes(k);
   }
 
-  /** All owned items of one collection entry, worn one first, then strongest. */
+  /** All owned items of one collection entry: the worn one first, then by item level. */
   itemsOf(k: string): Item[] {
     return this.s.items
       .filter((i) => collectKey(i) === k)
-      .sort((a, b) => Number(this.isEquipped(b)) - Number(this.isEquipped(a)) || b.ilvl - a.ilvl || b.up - a.up);
+      .sort((a, b) => Number(this.isEquipped(b)) - Number(this.isEquipped(a)) || b.ilvl - a.ilvl); // stable otherwise: upgrading never reshuffles the list
   }
 
   addItem(it: Item, report?: Report): void {
@@ -544,8 +544,11 @@ export class GameModel extends Emitter {
     return one;
   }
 
-  /** Merge identical spare items into stacks (equipped items always stand alone). */
-  normalizeBag(): void {
+  /**
+   * Merge identical spare items into stacks (equipped items always stand alone).
+   * `apart`: an item that was just upgraded stays its own entry, so the player keeps looking at it.
+   */
+  normalizeBag(apart?: Item): void {
     const stacks = new Map<string, Item>();
     const out: Item[] = [];
     for (const it of this.s.items) {
@@ -555,6 +558,10 @@ export class GameModel extends Emitter {
           out.push({ ...it, id: newId(), n: qty(it) - 1 });
           it.n = 1;
         }
+        out.push(it);
+        continue;
+      }
+      if (it === apart) {
         out.push(it);
         continue;
       }
@@ -568,7 +575,8 @@ export class GameModel extends Emitter {
     }
     // second pass: the split-off rest of a worn stack may match another stack
     this.s.items = out;
-    if (out.length !== new Set(out.map((i) => (this.isEquipped(i) ? i.id : stackKey(i)))).size) this.normalizeBag();
+    const key = (i: Item) => (this.isEquipped(i) || i === apart ? i.id : stackKey(i));
+    if (out.length !== new Set(out.map(key)).size) this.normalizeBag(apart);
   }
 
   equip(id: string): void {
@@ -594,11 +602,10 @@ export class GameModel extends Emitter {
     this.s.dust -= cost;
     const it = this.takeOne(found);
     it.up++;
-    this.normalizeBag();
+    this.normalizeBag(it); // the upgraded copy stays on its own instead of joining another stack
     this.recalc();
     this.emit('changed');
-    // after merging, the upgraded item may live on in a stack with another id
-    return this.s.items.find((i) => i === it) ?? this.s.items.find((i) => !this.isEquipped(i) && stackKey(i) === stackKey(it)) ?? null;
+    return it;
   }
 
   /** Spare items of the same slot and rarity that can be fused with this one. */
@@ -649,6 +656,39 @@ export class GameModel extends Emitter {
     this.recalc();
     this.emit('changed');
     return result;
+  }
+
+  /** How many fusions "Fuse all" would start with (spare items only; results may fuse on). */
+  fusableSets(): number {
+    const units = new Map<string, number>();
+    for (const it of this.s.items) {
+      if (this.isEquipped(it)) continue;
+      const next = nextRarity(it.rarity);
+      if (!next || RARITY_ORDER.indexOf(next) > RARITY_ORDER.indexOf(FUSION_MAX)) continue;
+      const k = `${it.slot}|${it.rarity}`;
+      units.set(k, (units.get(k) ?? 0) + qty(it));
+    }
+    let n = 0;
+    for (const u of units.values()) n += Math.floor(u / FUSION_COUNT);
+    return n;
+  }
+
+  /**
+   * Fuses every spare item that can be fused, lowest tier first, so new Rares can go on to
+   * become Epics in the same go. Worn items are never touched. Returns what was made.
+   */
+  fuseAll(): Partial<Record<RarityId, number>> {
+    const made: Partial<Record<RarityId, number>> = {};
+    for (let guard = 0; guard < 10000; guard++) {
+      const it = this.s.items
+        .filter((i) => !this.isEquipped(i) && this.canFuse(i))
+        .sort((a, b) => RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity))[0];
+      if (!it) break;
+      const res = this.fuse(it.id);
+      if (!res) break;
+      made[res.rarity] = (made[res.rarity] ?? 0) + 1;
+    }
+    return made;
   }
 
   addRank(id: string): void {
