@@ -154,7 +154,18 @@ export class GameModel extends Emitter {
 
   // ---------- rewards ----------
 
+  /** Time used for timed boosts; the offline simulation moves it through the absence. */
+  simTime: number | null = null;
+  clock(): number {
+    return this.simTime ?? Date.now();
+  }
+
+  xpMult(): number {
+    return this.clock() < this.s.xpBoostUntil ? 1.5 : 1;
+  }
+
   gainXp(amount: number, report?: Report): void {
+    amount *= this.xpMult();
     this.s.xp += amount;
     if (report) report.xp += amount;
     let leveled = false;
@@ -475,7 +486,8 @@ export class GameModel extends Emitter {
   }
 
   save(): void {
-    this.s.lastSeen = Date.now();
+    // never move backwards: turning the clock back cannot create offline time or gifts
+    this.s.lastSeen = Math.max(this.s.lastSeen, Date.now());
     writeState(this.s);
   }
 }

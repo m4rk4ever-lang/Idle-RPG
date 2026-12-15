@@ -5,6 +5,8 @@ import { BG_LAYERS, HERO_FRAMES, IMAGES, MON_FRAMES, STRIPS, bgKey, bgUrl } from
 import { Combat, Enemy } from '../game/combat';
 import { GameModel } from '../game/model';
 import { fmt } from '../game/time';
+import { play } from '../game/sfx';
+import { settings } from '../game/settings';
 
 export const VIEW_W = 720;
 export const VIEW_H = 460;
@@ -75,23 +77,38 @@ export class BattleScene extends Phaser.Scene {
     const c = this.c;
     c.on('spawn', (e: Enemy) => this.addEnemy(e));
     c.on('death', (e: Enemy) => this.killEnemy(e));
-    c.on('damage', (d: { enemy: Enemy; amount: number; crit: boolean; source: string }) => this.onDamage(d));
+    c.on('damage', (d: { enemy: Enemy; amount: number; crit: boolean; source: string }) => {
+      play(d.crit ? 'crit' : 'hit');
+      this.onDamage(d);
+    });
     c.on('heroAttack', () => this.heroSwing());
     c.on('enemyAttack', (e: Enemy) => this.enemyAttack(e));
     c.on('skill', (id: string) => this.skillFx(id));
-    c.on('heroHit', () => this.heroHurt());
+    c.on('heroHit', () => {
+      play('hurt');
+      this.heroHurt();
+    });
     c.on('heroDeath', () => this.heroDeath());
     c.on('respawn', () => this.heroRespawn());
     c.on('clear', () => this.clearEnemies());
-    c.on('bossStart', (def: MonsterDef) => this.banner(`BOSS: ${def.name}`, '#ff8fb8'));
+    c.on('bossStart', (def: MonsterDef) => {
+      play('boss');
+      this.banner(`BOSS: ${def.name}`, '#ff8fb8');
+    });
     c.on('bossWin', () => this.banner('BOSS DEFEATED!', '#ffe27a'));
     c.on('bossFail', () => this.banner('The boss was too strong…', '#c9c2e6'));
     // after the "boss defeated" banner: the new dream is open, the player decides when to go
     this.m.on('zoneUnlocked', (u: { name: string; depth: number }) =>
       this.time.delayedCall(1700, () => this.banner(`${u.depth ? `Deeper Dream +${u.depth}` : u.name} unlocked!\nTap Travel when you're ready`, '#ffe27a')),
     );
-    this.m.on('levelUp', (lvl: number) => this.levelUp(lvl));
-    this.m.on('loot', (it: { rarity: string }) => this.lootPop(it.rarity));
+    this.m.on('levelUp', (lvl: number) => {
+      play('level');
+      this.levelUp(lvl);
+    });
+    this.m.on('loot', (it: { rarity: string }) => {
+      play('loot');
+      this.lootPop(it.rarity);
+    });
     this.m.on('lookChanged', () => this.hero.setTexture(this.heroKey(), HERO_FRAMES.idle));
   }
 
@@ -307,7 +324,7 @@ export class BattleScene extends Phaser.Scene {
     if (id === 'dreamsteel_strike') {
       this.hero.setFrame(HERO_FRAMES.swing);
       this.fx('fx_slash', fx - 20, GROUND_Y - 110, 0.55, 380);
-      this.cameras.main.shake(120, 0.006);
+      if (!settings.reduceMotion) this.cameras.main.shake(120, 0.006);
     } else if (id === 'somnic_wave') {
       const img = this.add.image(B.world.heroX + 40, GROUND_Y - 80, 'fx_wave').setDepth(8).setScale(0.5);
       this.tweens.add({ targets: img, x: VIEW_W + 120, duration: 520, ease: 'Quad.easeIn', onComplete: () => img.destroy() });

@@ -7,6 +7,9 @@ import { Item, collectKey, itemName, itemPower, itemStats, nextRarity, qty, upgr
 import { GameModel } from '../game/model';
 import { OfflineResult } from '../game/offline';
 import { fmt, formatDuration } from '../game/time';
+import { MOON_DAYS, claimMoon, isBlueMoonNext, moonReady, todayIndex } from '../game/moon';
+import { play } from '../game/sfx';
+import { openSettings } from './start';
 
 type Tab = 'hero' | 'gear' | 'dreams';
 type GearCat = 'weapon' | 'armour' | 'charm' | 'material';
@@ -52,6 +55,9 @@ export class Ui {
     window.addEventListener('pointerup', () => setTimeout(() => (this.pointerDown = false), 50));
     panel.addEventListener('click', (ev) => this.onClick(ev));
     $('#sheet').addEventListener('click', (ev) => this.onClick(ev));
+    $('#hud-moon').addEventListener('click', () => this.showMoon());
+    $('#hud-settings').addEventListener('click', () => openSettings(m, { inGame: true, onResetSave: hooks.resetSave }));
+    $('#toast').addEventListener('click', () => this.nextHint());
     $('#hud-action').addEventListener('click', (ev) => {
       const act = (ev.currentTarget as HTMLElement).dataset.act;
       if (act === 'boss') m.challengeBoss();
@@ -91,6 +97,8 @@ export class Ui {
       action = 'frontier';
     } else status = 'Farming a cleared dream';
     $('#hud-status').textContent = status;
+    $('#hud-moon').hidden = !moonReady(this.m) || !$('#modal').hidden;
+    this.checkHints();
     const btn = $<HTMLButtonElement>('#hud-action');
     const label = action === 'boss' ? 'Challenge!' : action === 'frontier' ? 'Travel →' : '';
     btn.hidden = !action;
@@ -484,6 +492,87 @@ export class Ui {
     return [...counts].map(([n, c]) => (c > 1 ? `${n} ×${c}` : n)).join(', ');
   }
 
+  // ---------- tutorial tips: each shown once per save, one at a time ----------
+
+  private hintQueue: string[] = [];
+  private hintTimer = 0;
+
+  private checkHints() {
+    const m = this.m;
+    const want: [string, boolean, string][] = [
+      ['welcome', true, 'Your Dreamknight fights on their own. Check in now and then: the dream goes on while you are away.'],
+      ['first_item', m.s.items.length > 0, 'You found gear! Open Gear to see it and put it on.'],
+      ['skill_point', m.skillPoints > 0, 'You have a skill point. Spend it in Hero to make a skill stronger.'],
+      ['boss_ready', m.bossReady, 'The boss is ready. Tap “Challenge!” when you feel strong enough.'],
+      ['fusion', m.s.items.some((i) => !m.isEquipped(i) && m.canFuse(i)), 'Three of a kind! In Gear you can fuse them into one item of a higher tier.'],
+      ['new_dream', m.newDreamWaiting && m.atFrontier === false, 'A new dream is open. Tap “Travel →” whenever you are ready.'],
+    ];
+    for (const [id, ok, text] of want) {
+      if (ok && !m.s.hints.includes(id) && !this.hintQueue.includes(text)) {
+        m.s.hints.push(id);
+        this.hintQueue.push(text);
+      }
+    }
+    if (!this.hintTimer && this.hintQueue.length && $('#modal').hidden) this.nextHint();
+  }
+
+  private nextHint() {
+    const t = $('#toast');
+    clearTimeout(this.hintTimer);
+    this.hintTimer = 0;
+    const text = this.hintQueue.shift();
+    if (!text) {
+      t.hidden = true;
+      return;
+    }
+    t.innerHTML = `<span class="toast-ico">💡</span><span>${text}</span>`;
+    t.hidden = false;
+    this.hintTimer = window.setTimeout(() => this.nextHint(), 6500);
+  }
+
+  // ---------- Moon Cycle (login gifts) ----------
+
+  private moonRow(): string {
+    const m = this.m;
+    const today = todayIndex(m);
+    return `<div class="moon-row">${MOON_DAYS.map(
+      (d, i) => `<div class="moon-day ${i < today ? 'done' : i === today ? 'today' : ''}" title="${d.phase}: ${d.gift}"><span>${d.icon}</span><small>${i + 1}</small></div>`,
+    ).join('')}</div>`;
+  }
+
+  private moonSection(): string {
+    const m = this.m;
+    const d = MOON_DAYS[todayIndex(m)];
+    const fullMoons = Math.floor(m.s.moon.claims / 7) % 4;
+    return `<div class="moon-gift">
+      <div class="moon-title">${d.icon} <b>Moon gift · ${d.phase}</b></div>
+      ${this.moonRow()}
+      <p class="moon-what">Today: <b>${d.gift}</b>${isBlueMoonNext(m) ? ' + <b>Blue Moon: a Lucid item</b>' : ''}</p>
+      <small class="muted">Full moons this month: ${fullMoons}/4 · missing a day never resets the cycle</small>
+    </div>`;
+  }
+
+  /** Claims today's gift and shows what it gave. */
+  private claimAndShow(): string {
+    const gift = claimMoon(this.m);
+    if (!gift) return '';
+    play('gift');
+    this.dirty = true;
+    return `<div class="moon-got">${gift.lines.map((l) => `<div>✨ ${l}</div>`).join('')}</div>`;
+  }
+
+  showMoon() {
+    if (!moonReady(this.m)) return;
+    const modal = $('#modal');
+    modal.innerHTML = `<div class="sheet night">${this.moonSection()}<button class="btn wide" id="moon-claim">Claim</button></div>`;
+    modal.hidden = false;
+    $('#moon-claim').addEventListener('click', () => {
+      const got = this.claimAndShow();
+      modal.innerHTML = `<div class="sheet night"><div class="moon-title">🌙 <b>The moon left you…</b></div>${got}${this.moonRow()}<button class="btn wide" id="moon-ok">Lovely</button></div>`;
+      $('#moon-ok').addEventListener('click', () => (modal.hidden = true));
+    });
+  }
+
   showOffline(res: OfflineResult) {
     const r = res.report;
     const title = res.slept ? 'While you slept…' : 'While you were away…';
@@ -494,7 +583,7 @@ export class Ui {
     modal.innerHTML = `<div class="sheet ${res.slept ? 'night' : ''}">
       <div class="moon">${res.slept ? '🌙' : '✨'}</div>
       <h2>${title}</h2>
-      <p class="muted">${formatDuration(res.awaySeconds)} away${res.capped ? ` · progress is kept for up to ${B.offline.capHours}h` : ''}</p>
+      <p class="muted">${formatDuration(res.awaySeconds)} away${res.capped ? ` · progress is kept for up to ${res.capHours}h` : ''}</p>
       <div class="rewards">
         <div><span>Monsters</span><b>${fmt(r.kills)}</b></div>
         <div><span>XP</span><b>${fmt(r.xp)}</b></div>
@@ -505,11 +594,18 @@ export class Ui {
       ${r.overflow ? `<p class="muted">${r.overflow} items turned into Dreamdust (bag full).</p>` : ''}
       ${r.bossesWon.length ? `<p>Bosses defeated: <b>${this.countList(r.bossesWon)}</b></p>` : ''}
       ${r.bossFails && !r.bossesWon.length ? `<p class="muted">The boss was too strong this time (${r.bossFails} tries).</p>` : ''}
-      <button class="btn wide" id="collect">Collect</button></div>`;
+      ${moonReady(this.m) ? this.moonSection() : ''}
+      <button class="btn wide" id="collect">${moonReady(this.m) ? 'Collect all' : 'Collect'}</button></div>`;
     modal.hidden = false;
     $('#collect').addEventListener('click', () => {
-      modal.hidden = true;
       this.dirty = true;
+      if (!moonReady(this.m)) {
+        modal.hidden = true;
+        return;
+      }
+      const got = this.claimAndShow();
+      modal.innerHTML = `<div class="sheet night"><div class="moon-title">🌙 <b>The moon left you…</b></div>${got}${this.moonRow()}<button class="btn wide" id="moon-ok">Lovely</button></div>`;
+      $('#moon-ok').addEventListener('click', () => (modal.hidden = true));
     });
   }
 }

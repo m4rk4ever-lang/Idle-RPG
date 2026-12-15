@@ -30,9 +30,9 @@ export function rollRarity(boss: boolean): RarityId {
   return 'common';
 }
 
-export function makeItem(ilvl: number, zone: number, boss: boolean): Item {
+export function makeItem(ilvl: number, zone: number, boss: boolean, rarity?: RarityId): Item {
   const slot = SLOTS[Math.floor(Math.random() * SLOTS.length)].id;
-  return { id: newId(), slot, rarity: rollRarity(boss), ilvl, up: 0, zone };
+  return { id: newId(), slot, rarity: rarity ?? rollRarity(boss), ilvl, up: 0, zone };
 }
 
 export function itemStats(it: Item): ItemStats {

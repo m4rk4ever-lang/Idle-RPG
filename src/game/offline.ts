@@ -9,6 +9,7 @@ export interface OfflineResult {
   awaySeconds: number; // real time away
   slept: boolean;
   capped: boolean;
+  capHours: number; // limit that applied to this absence (includes an Extra Pillow)
 }
 
 /** Expected damage per second of the hero against a group of `group` enemies. */
@@ -63,13 +64,16 @@ export function bossWinnable(m: GameModel): boolean {
  */
 export function simulateOffline(m: GameModel, start: number, end: number): OfflineResult {
   const awaySeconds = Math.max(0, (end - start) / 1000);
-  const cap = B.offline.capHours * 3600;
+  const capHours = B.offline.capHours + m.s.capBonusHours;
+  m.s.capBonusHours = 0; // an Extra Pillow lasts for one absence
+  const cap = capHours * 3600;
   const seconds = Math.min(awaySeconds, cap);
   const report = emptyReport();
   let left = seconds;
   let carry = 0; // fractional kills between chunks
   while (left > 0) {
     const chunk = Math.min(B.offline.chunkSeconds, left);
+    m.simTime = start + (seconds - left) * 1000; // timed boosts follow the simulated clock
     left -= chunk;
     carry += killRate(m) * chunk;
     let kills = Math.floor(carry);
@@ -87,6 +91,7 @@ export function simulateOffline(m: GameModel, start: number, end: number): Offli
       }
     }
   }
+  m.simTime = null;
   // offline drops are added silently by onKill; make sure equipped stats are current
   m.recalc();
   return {
@@ -95,5 +100,6 @@ export function simulateOffline(m: GameModel, start: number, end: number): Offli
     awaySeconds,
     slept: isSleepAbsence(start, end),
     capped: awaySeconds > cap,
+    capHours,
   };
 }
