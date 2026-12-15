@@ -2,7 +2,7 @@ import { B, FUSION_COUNT, FUSION_MAX, RARITY_ORDER, SlotId } from '../data/balan
 import { DREAMKNIGHT_PASSIVES, DREAMKNIGHT_SKILLS, ActiveSkillDef } from '../data/skills';
 import { LAST_ZONE, MonsterDef, ZONES, ZoneDef, monsterLevel, monsterStats } from '../data/zones';
 import { Emitter } from './emitter';
-import { Item, itemStats, makeItem, nextRarity, overflowDust, upgradeCost, newId, qty, stackKey } from './items';
+import { Item, collectKey, itemStats, makeItem, nextRarity, overflowDust, upgradeCost, newId, qty, stackKey } from './items';
 import { SaveState, writeState } from './save';
 
 export interface Stats {
@@ -55,6 +55,7 @@ export class GameModel extends Emitter {
   constructor(public s: SaveState) {
     super();
     this.normalizeBag(); // older saves kept every duplicate as its own item
+    for (const it of this.s.items) this.collect(it); // older saves had no collection yet
     this.recalc();
   }
 
@@ -175,7 +176,25 @@ export class GameModel extends Emitter {
     if (report) report.dust += amount;
   }
 
+  /** Remember that this kind of item has been found (the collection never forgets). */
+  collect(it: Item): void {
+    const k = collectKey(it);
+    if (!this.s.collected.includes(k)) this.s.collected.push(k);
+  }
+
+  isCollected(k: string): boolean {
+    return this.s.collected.includes(k);
+  }
+
+  /** All owned items of one collection entry, worn one first, then strongest. */
+  itemsOf(k: string): Item[] {
+    return this.s.items
+      .filter((i) => collectKey(i) === k)
+      .sort((a, b) => Number(this.isEquipped(b)) - Number(this.isEquipped(a)) || b.ilvl - a.ilvl || b.up - a.up);
+  }
+
   addItem(it: Item, report?: Report): void {
+    this.collect(it);
     const stack = this.s.items.find((o) => !this.isEquipped(o) && stackKey(o) === stackKey(it));
     if (stack) {
       stack.n = qty(stack) + 1;
@@ -427,6 +446,7 @@ export class GameModel extends Emitter {
     const wasEquipped = this.isEquipped(it);
     this.s.items = this.s.items.filter((i) => qty(i) > 0);
     this.s.items.push(result);
+    this.collect(result);
     if (wasEquipped) this.s.equipped[it.slot] = result.id;
     this.normalizeBag();
     this.recalc();

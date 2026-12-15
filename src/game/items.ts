@@ -70,6 +70,9 @@ export function overflowDust(it: Item): number {
 export const qty = (it: Item): number => it.n ?? 1;
 
 /** Items with the same key are identical and stack in the bag. */
+/** One entry in the collection: an item kind from one dream at one rarity. */
+export const collectKey = (it: Pick<Item, 'slot' | 'zone' | 'rarity'>): string => `${it.slot}|${it.zone}|${it.rarity}`;
+
 export const stackKey = (it: Item): string => `${it.slot}|${it.rarity}|${it.ilvl}|${it.zone}|${it.up}`;
 
 export function nextRarity(r: RarityId): RarityId | null {

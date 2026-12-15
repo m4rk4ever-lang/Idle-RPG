@@ -16,6 +16,7 @@ export interface SaveState {
   look: 'm' | 'f'; // hero appearance
   pendingBoss: boolean;
   items: Item[];
+  collected: string[]; // collection keys (slot|zone|rarity) ever found, kept after fusing or upgrading
   equipped: Partial<Record<SlotId, string>>;
   ranks: Record<string, number>; // extra ranks bought with skill points
   lastSeen: number;
@@ -40,6 +41,7 @@ export function defaultState(): SaveState {
     look: 'm',
     pendingBoss: false,
     items: [],
+    collected: [],
     equipped: {},
     ranks: {},
     lastSeen: now,

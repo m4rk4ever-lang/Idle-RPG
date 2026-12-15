@@ -3,21 +3,19 @@ import { DREAMKNIGHT_PASSIVES, DREAMKNIGHT_SKILLS } from '../data/skills';
 import { LAST_ZONE, ZONES, monsterLevel } from '../data/zones';
 import { UI_ICONS } from '../art/manifest';
 import { Combat } from '../game/combat';
-import { Item, itemName, itemPower, itemStats, nextRarity, qty, upgradeCost } from '../game/items';
+import { Item, collectKey, itemName, itemPower, itemStats, nextRarity, qty, upgradeCost } from '../game/items';
 import { GameModel } from '../game/model';
 import { OfflineResult } from '../game/offline';
 import { fmt, formatDuration } from '../game/time';
 
 type Tab = 'hero' | 'gear' | 'dreams';
-type GearCat = 'all' | 'weapon' | 'armour' | 'charm' | 'material';
-const CATS: { id: GearCat; name: string }[] = [
-  { id: 'all', name: 'All' },
-  { id: 'weapon', name: 'Weapons' },
-  { id: 'armour', name: 'Armour' },
-  { id: 'charm', name: 'Charms' },
-  { id: 'material', name: 'Materials' },
+type GearCat = 'weapon' | 'armour' | 'charm' | 'material';
+const CATS: { id: GearCat; name: string; slots: SlotId[] }[] = [
+  { id: 'weapon', name: 'Weapons', slots: ['weapon'] },
+  { id: 'armour', name: 'Armour', slots: ['helm', 'armor', 'boots'] },
+  { id: 'charm', name: 'Charms', slots: ['charm'] },
+  { id: 'material', name: 'Materials', slots: [] },
 ];
-const CAT_OF: Record<SlotId, GearCat> = { weapon: 'weapon', helm: 'armour', armor: 'armour', boots: 'armour', charm: 'charm' };
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const icon = (src: string, cls = 'ico') => `<img class="${cls}" src="${src}" alt="" draggable="false">`;
@@ -32,7 +30,9 @@ export interface UiHooks {
 export class Ui {
   private tab: Tab = 'hero';
   private selected: string | null = null;
-  private cat: GearCat = 'all';
+  private cat: GearCat = 'weapon';
+  private piece: SlotId = 'helm'; // which armour piece the Armour category shows
+  private cell: string | null = null; // open collection entry (slot|zone|rarity)
   private dirty = true;
   private lastHtml = '';
   private lastSheet = '';
@@ -192,60 +192,119 @@ export class Ui {
 
   private gearTab(): string {
     const m = this.m;
-    const equipped = SLOTS.map((s) => this.itemTile(m.equippedItem(s.id), s.id)).join('');
-    const spare = m.s.items.filter((i) => !m.isEquipped(i));
-    const count = (c: GearCat) => (c === 'all' ? spare.length : spare.filter((i) => CAT_OF[i.slot] === c).length);
+    const equipped = SLOTS.map((sl) => this.itemTile(m.equippedItem(sl.id), sl.id)).join('');
+    const openZones = ZONES.filter((_, i) => i <= m.s.maxZone);
+    const found = (slots: SlotId[]) => {
+      let n = 0;
+      for (const sl of slots) for (let z = 0; z < openZones.length; z++) for (const r of RARITY_ORDER) if (m.isCollected(collectKey({ slot: sl, zone: z, rarity: r }))) n++;
+      return `${n}/${slots.length * openZones.length * RARITY_ORDER.length}`;
+    };
     const chips = CATS.map(
-      (c) => `<button class="chip ${this.cat === c.id ? 'on' : ''}" data-act="cat" data-cat="${c.id}">${c.name}${c.id !== 'material' ? ` <small>${count(c.id)}</small>` : ''}</button>`,
+      (c) => `<button class="chip ${this.cat === c.id ? 'on' : ''}" data-act="cat" data-cat="${c.id}">${c.name}${c.slots.length ? ` <small>${found(c.slots)}</small>` : ''}</button>`,
     ).join('');
 
     let body: string;
     if (this.cat === 'material') {
       body = `<div class="card mats">
         <div class="row gap">${icon('art/icons/sugar_crystal.png', 'mat-ico')}${icon('art/icons/star_shard.png', 'mat-ico')}</div>
-        <p class="muted">Materials for the forge (Sugar Crystals, Star Shards…) arrive with gathering and crafting in a later build.</p></div>`;
+        <p class="muted">Materials (Sugar Crystals, Star Shards…) get the same collection grid once gathering and the Forge arrive.</p></div>`;
     } else {
-      const bag = spare
-        .filter((i) => this.cat === 'all' || CAT_OF[i.slot] === this.cat)
-        .sort(
-          (a, b) =>
-            SLOTS.findIndex((s) => s.id === a.slot) - SLOTS.findIndex((s) => s.id === b.slot) ||
-            itemPower(b) - itemPower(a) ||
-            RARITY_ORDER.indexOf(b.rarity) - RARITY_ORDER.indexOf(a.rarity),
-        );
-      body = bag.length
-        ? `<div class="tiles">${bag.map((it) => this.itemTile(it, it.slot)).join('')}</div>`
-        : '<p class="muted">Nothing here yet. Monsters drop gear now and then; bosses always drop 2.</p>';
+      const slot: SlotId = this.cat === 'armour' ? this.piece : this.cat === 'weapon' ? 'weapon' : 'charm';
+      const pieces =
+        this.cat === 'armour'
+          ? `<div class="subtabs">${(['helm', 'armor', 'boots'] as SlotId[])
+              .map((p) => `<button class="subtab ${this.piece === p ? 'on' : ''}" data-act="piece" data-slot="${p}">${slotDef(p).noun}</button>`)
+              .join('')}</div>`
+          : '';
+      const head = RARITY_ORDER.map((r) => `<div class="coll-head" style="--r:${RARITIES[r].color}">${RARITIES[r].name}</div>`).join('');
+      const rows = ZONES.map((z, zi) => {
+        const open = zi <= m.s.maxZone;
+        const label = open ? `<b>${z.itemPrefix}</b><small>${z.name}</small>` : `<b>???</b><small>${z.name}</small>`;
+        return `<div class="coll-label">${label}</div>${RARITY_ORDER.map((r) => this.collCell(slot, zi, r, open)).join('')}`;
+      }).join('');
+      const later = `<div class="coll-label"><b>???</b><small>More dreams soon</small></div>${RARITY_ORDER.map(() => '<div class="cell locked"><span class="lock-ico">🔒</span></div>').join('')}`;
+      body = `${pieces}<div class="coll">${'<div class="coll-corner">Dream</div>' + head + rows + later}</div>
+        <div class="legend"><span><i class="lg owned"></i>Found</span><span><i class="lg seen"></i>Found before</span><span><i class="lg missing"></i>Not found yet</span></div>`;
     }
     const full = m.bagCount >= B.gear.inventoryCap;
     return `
       <h3 class="section-title">Equipped</h3>
       <div class="tiles eqrow">${equipped}</div>
-      <div class="row between section-title"><h3>Bag</h3><span class="${full ? 'full' : 'muted'}">${m.bagCount}/${B.gear.inventoryCap} slots</span></div>
+      <div class="row between section-title"><h3>Collection</h3><span class="${full ? 'full' : 'muted'}">Bag ${m.bagCount}/${B.gear.inventoryCap}</span></div>
       ${full ? '<p class="warn">Bag full: new kinds of items turn into Dreamdust. Fuse to make room (copies of an item you already have still stack).</p>' : ''}
       <div class="chips">${chips}</div>
       ${body}
-      <p class="muted hint">Identical items stack (×N) and share one slot. Tap one to compare, equip, upgrade or fuse. ▲ = stronger than what you wear.</p>`;
+      <p class="muted hint">Every item has its own spot: one row per dream, one column per tier. Tap a spot to see what you own there, or where to find it. ×N = copies, E = worn, ▲ = stronger than what you wear.</p>`;
   }
 
-  /** Item details slide up from the bottom, so they show right where you tapped. */
+  private collCell(slot: SlotId, zone: number, rarity: string, open: boolean): string {
+    if (!open) return '<div class="cell locked"><span class="lock-ico">🔒</span></div>';
+    const m = this.m;
+    const k = collectKey({ slot, zone, rarity: rarity as Item['rarity'] });
+    const items = m.itemsOf(k);
+    const total = items.reduce((a, i) => a + qty(i), 0);
+    const worn = items.some((i) => m.isEquipped(i));
+    const better = items.some((i) => !m.isEquipped(i) && this.isUpgrade(i));
+    const state = total ? 'owned' : m.isCollected(k) ? 'seen' : 'missing';
+    const hint = state === 'missing' ? (rarity === 'lucid' ? 'Fuse' : rarity === 'nightmare' ? 'Forge' : '') : '';
+    const ic = (UI_ICONS as Record<string, string>)[slot];
+    const name = `${RARITIES[rarity as Item['rarity']].name} ${ZONES[zone].itemPrefix} ${slotDef(slot).noun}`;
+    return `<button class="cell ${state}${this.cell === k ? ' sel' : ''}" style="--r:${RARITIES[rarity as Item['rarity']].color}" data-act="cell" data-key="${k}" aria-label="${name}">
+      ${ic ? icon(ic, 'cell-ico') : ''}${total > 1 ? `<span class="qty">×${total}</span>` : ''}${worn ? '<span class="eq">E</span>' : ''}${better ? '<span class="better">▲</span>' : ''}${hint ? `<span class="cell-hint">${hint}</span>` : ''}</button>`;
+  }
+
+  /** The open collection spot slides up from the bottom, right where you tapped. */
   private renderSheet() {
     const sheet = $('#sheet');
-    const it = this.tab === 'gear' && this.selected ? this.m.s.items.find((i) => i.id === this.selected) : undefined;
-    if (!it) {
+    const html = this.tab === 'gear' && this.cell ? this.cellSheet(this.cell) : '';
+    if (!html) {
       sheet.hidden = true;
       sheet.innerHTML = '';
       return;
     }
-    const html = this.itemDetail(it);
-    if (html === this.lastSheet && !sheet.hidden) return; // keeps a pending "tap again" intact
+    if (html === this.lastSheet && !sheet.hidden) return;
     const opening = sheet.hidden;
     this.lastSheet = html;
     sheet.innerHTML = `<div class="sheet-bg" data-act="close"></div><div class="sheet-body${opening ? ' opening' : ''}">${html}</div>`;
     sheet.hidden = false;
   }
 
-  private itemDetail(it: Item): string {
+  private cellSheet(k: string): string {
+    const m = this.m;
+    const [slot, zs, rarity] = k.split('|') as [SlotId, string, Item['rarity']];
+    const zone = Number(zs);
+    const z = ZONES[zone];
+    const r = RARITIES[rarity];
+    const noun = slotDef(slot).noun;
+    const items = m.itemsOf(k);
+    const total = items.reduce((a, i) => a + qty(i), 0);
+    let status: string;
+    if (total) status = `${total} owned${items.some((i) => m.isEquipped(i)) ? ' · wearing 1' : ''}`;
+    else if (rarity === 'lucid') status = `Not in your bag. Fuse 3 Epic ${z.itemPrefix} ${noun}s to make one.`;
+    else if (rarity === 'nightmare') status = 'Only made at the Forge (arrives in a later build).';
+    else status = `${m.isCollected(k) ? 'Found before, none in your bag now. ' : 'Not found yet. '}Drops in ${z.name}${rarity === 'epic' ? ', mostly from the boss' : ''}.`;
+    let body = '';
+    if (items.length) {
+      const sel = items.find((i) => i.id === this.selected) ?? items[0];
+      this.selected = sel.id;
+      const pills =
+        items.length > 1
+          ? `<div class="entries">${items
+              .map((i) => `<button class="entry ${i.id === sel.id ? 'on' : ''}" data-act="select" data-id="${i.id}">ilvl ${i.ilvl}${i.up ? ` +${i.up}` : ''}${qty(i) > 1 ? ` ×${qty(i)}` : ''}${m.isEquipped(i) ? ' · E' : ''}</button>`)
+              .join('')}</div>`
+          : '';
+      body = pills + this.itemBody(sel);
+    }
+    const ic = (UI_ICONS as Record<string, string>)[slot];
+    return `<section class="card detail" style="--r:${r.color}">
+      <div class="row between"><span class="row gap">${ic ? icon(ic, `sheet-ico ${total ? '' : 'faded'}`) : ''}<b class="rname">${r.name} ${z.itemPrefix} ${noun}</b></span>
+        <button class="icon-btn" data-act="close" title="Close">✕</button></div>
+      <div class="muted small">${status}</div>
+      ${body}
+    </section>`;
+  }
+
+  private itemBody(it: Item): string {
     const m = this.m;
     const r = RARITIES[it.rarity];
     const st = itemStats(it);
@@ -263,10 +322,8 @@ export class Ui {
     const partners = m.fusionUnits(it);
     const fusable = m.canFuse(it);
     const fuseLabel = next && RARITY_ORDER.indexOf(next) <= RARITY_ORDER.indexOf('lucid') ? `Fuse → ${RARITIES[next].name} (${Math.min(partners, FUSION_COUNT)}/${FUSION_COUNT})` : 'Cannot fuse higher';
-    return `<section class="card detail" style="--r:${r.color}">
-      <div class="row between"><b class="rname">${r.name} ${itemName(it)}</b>
-        <button class="icon-btn" data-act="close" title="Close">✕</button></div>
-      <div class="muted small">${slotDef(it.slot).name} · item level ${it.ilvl} · upgrade +${it.up}${qty(it) > 1 ? ` · ×${qty(it)} in your bag` : ''}</div>
+    return `<div class="item-body">
+      <div class="muted small">Item level ${it.ilvl} · upgrade +${it.up}${qty(it) > 1 ? ` · ×${qty(it)} of this one` : ''}${m.isEquipped(it) ? ' · worn' : cur ? ` · compared with your ${r.name === RARITIES[cur.rarity].name ? '' : RARITIES[cur.rarity].name + ' '}${itemName(cur)}` : ''}</div>
       ${line('Attack', st.atk, cs?.atk, fmt)}${line('HP', st.hp, cs?.hp, fmt)}${line('Crit', st.crit, cs?.crit, pct)}
       <div class="row gap wrap actions">
         ${m.isEquipped(it) ? '<span class="pill">Equipped</span>' : `<button class="btn" data-act="equip" data-id="${it.id}">Equip</button>`}
@@ -274,7 +331,7 @@ export class Ui {
         <button class="btn" data-act="fuse" data-id="${it.id}" ${fusable ? '' : 'disabled'}>${fuseLabel}</button>
       </div>
       <small class="muted">Upgrade limit: +${cap} (2× hero level). Fusion keeps the highest upgrade level.</small>
-    </section>`;
+    </div>`;
   }
 
   private dreamsTab(): string {
@@ -342,14 +399,29 @@ export class Ui {
       case 'look':
         m.setLook(el.dataset.look as 'm' | 'f');
         break;
-      case 'select':
-        this.selected = this.selected === id ? null : id;
+      case 'select': {
+        const it = m.s.items.find((i) => i.id === id);
+        if (it) {
+          this.cell = collectKey(it);
+          this.selected = it.id;
+        }
+        break;
+      }
+      case 'cell':
+        this.cell = el.dataset.key ?? null;
+        this.selected = null;
+        break;
+      case 'piece':
+        this.piece = el.dataset.slot as SlotId;
+        this.cell = null;
         break;
       case 'close':
+        this.cell = null;
         this.selected = null;
         break;
       case 'cat':
         this.cat = el.dataset.cat as GearCat;
+        this.cell = null;
         this.selected = null;
         break;
       case 'equip': {
@@ -364,7 +436,11 @@ export class Ui {
         break;
       case 'fuse': {
         const res = m.fuse(id);
-        if (res) this.selected = res.id;
+        if (res) {
+          // the new item lives one tier up: follow it there
+          this.cell = collectKey(res);
+          this.selected = res.id;
+        }
         break;
       }
       case 'travel':

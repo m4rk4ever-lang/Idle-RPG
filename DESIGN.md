@@ -176,7 +176,7 @@ Jij (de speler) beslist: gear, skills, party, smeden, raids
 
 ### Gear verbeteren (vastgelegd)
 - **Geen ontmantelen** (geen materialen uit gear). Overbodige loot wordt brandstof via Dream Fusion.
-- **Tas (M1):** categorieën All / Weapons / Armour (helm, harnas, laarzen) / Charms / Materials (leeg tot het smeden er is). Itemdetail schuift van onderen omhoog.
+- **Tas (M1) = collectie:** categorieën Weapons / Armour (subtabs Helm, Plate, Greaves) / Charms / Materials (leeg tot het smeden er is). Per categorie een raster: **één rij per droom, één kolom per tier** (Common → Nightmare). Elk vakje is één item-soort (slot + droom + rarity): gevonden (gekleurde rand, ×N, E), eerder gevonden (stippelrand in tierkleur), nog niet gevonden (grijs; Lucid "Fuse", Nightmare "Forge") of droom op slot (🔒). De game onthoudt wat je ooit vond. Tik op een vakje: paneel van onderen met wat je daar hebt (per item level / upgrade) of waar je het vindt.
   - **Stapels:** identieke items (zelfde slot, rarity, item level, droom en upgrade) vormen één stapel (×N) en nemen samen één tasplek in. Equip of upgrade haalt er één exemplaar af; fusion gebruikt de stapel direct (3 → 1).
   - **Geen weggooien.** Gear gebruik je, upgrade je of fuse je. Alleen als de tas vol is (40 verschillende stapels) wordt een nieuw soort item Dreamdust.
 - **Dream Fusion:** 3 items van dezelfde zeldzaamheid en hetzelfde slot → 1 item van de volgende zeldzaamheid. Het nieuwe item **houdt het hoogste item-level** van de drie. Fusion gaat **tot en met Lucid** (3× Epic → Lucid); **Nightmare** kan alleen via smeden met boss-recepten.
