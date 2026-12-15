@@ -68,7 +68,6 @@ export const B = {
     upgradeCostIlvlGrowth: 1.13,
     softCapMult: 2, // item upgrade level max = 2x hero level
     overflowDustPerIlvl: 4,
-    discardRefund: 0.5, // share of upgrade dust returned when discarding
   },
 
   skills: { maxRank: 20, cdReductionPerRank: 0.02, loadoutSize: 4 },

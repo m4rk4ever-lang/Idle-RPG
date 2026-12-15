@@ -2,7 +2,7 @@ import { B, FUSION_COUNT, FUSION_MAX, RARITY_ORDER, SlotId } from '../data/balan
 import { DREAMKNIGHT_PASSIVES, DREAMKNIGHT_SKILLS, ActiveSkillDef } from '../data/skills';
 import { LAST_ZONE, MonsterDef, ZONES, ZoneDef, monsterLevel, monsterStats } from '../data/zones';
 import { Emitter } from './emitter';
-import { Item, discardValue, itemPower, itemStats, makeItem, nextRarity, overflowDust, upgradeCost, newId } from './items';
+import { Item, itemStats, makeItem, nextRarity, overflowDust, upgradeCost, newId, qty, stackKey } from './items';
 import { SaveState, writeState } from './save';
 
 export interface Stats {
@@ -54,6 +54,7 @@ export class GameModel extends Emitter {
 
   constructor(public s: SaveState) {
     super();
+    this.normalizeBag(); // older saves kept every duplicate as its own item
     this.recalc();
   }
 
@@ -126,6 +127,7 @@ export class GameModel extends Emitter {
     return this.s.equipped[it.slot] === it.id;
   }
 
+  /** Bag slots in use: a stack of identical items takes one slot. */
   get bagCount(): number {
     return this.s.items.filter((i) => !this.isEquipped(i)).length;
   }
@@ -174,6 +176,14 @@ export class GameModel extends Emitter {
   }
 
   addItem(it: Item, report?: Report): void {
+    const stack = this.s.items.find((o) => !this.isEquipped(o) && stackKey(o) === stackKey(it));
+    if (stack) {
+      stack.n = qty(stack) + 1;
+      if (report) report.items[it.rarity] = (report.items[it.rarity] ?? 0) + 1;
+      this.emit('loot', it);
+      this.emit('changed');
+      return;
+    }
     if (this.bagCount >= B.gear.inventoryCap) {
       const d = overflowDust(it);
       this.addDust(d, report);
@@ -307,10 +317,50 @@ export class GameModel extends Emitter {
     this.emit('changed');
   }
 
+  // ---------- inventory: identical spare items share one stack ----------
+
+  /** Pull a single item off a stack so it can be worn, upgraded or fused on its own. */
+  private takeOne(it: Item): Item {
+    if (qty(it) <= 1) return it;
+    it.n = qty(it) - 1;
+    const one: Item = { ...it, id: newId(), n: 1 };
+    this.s.items.push(one);
+    return one;
+  }
+
+  /** Merge identical spare items into stacks (equipped items always stand alone). */
+  normalizeBag(): void {
+    const stacks = new Map<string, Item>();
+    const out: Item[] = [];
+    for (const it of this.s.items) {
+      if (this.isEquipped(it)) {
+        if (qty(it) > 1) {
+          // never wear a stack: keep one on, put the rest back in the bag
+          out.push({ ...it, id: newId(), n: qty(it) - 1 });
+          it.n = 1;
+        }
+        out.push(it);
+        continue;
+      }
+      const k = stackKey(it);
+      const st = stacks.get(k);
+      if (st) st.n = qty(st) + qty(it);
+      else {
+        stacks.set(k, it);
+        out.push(it);
+      }
+    }
+    // second pass: the split-off rest of a worn stack may match another stack
+    this.s.items = out;
+    if (out.length !== new Set(out.map((i) => (this.isEquipped(i) ? i.id : stackKey(i)))).size) this.normalizeBag();
+  }
+
   equip(id: string): void {
-    const it = this.s.items.find((i) => i.id === id);
-    if (!it) return;
+    const found = this.s.items.find((i) => i.id === id);
+    if (!found) return;
+    const it = this.takeOne(found);
     this.s.equipped[it.slot] = it.id;
+    this.normalizeBag(); // the item taken off joins its stack again
     this.recalc();
     this.emit('changed');
   }
@@ -319,73 +369,53 @@ export class GameModel extends Emitter {
     return B.gear.softCapMult * this.s.level;
   }
 
-  upgrade(id: string): boolean {
-    const it = this.s.items.find((i) => i.id === id);
-    if (!it || it.up >= this.upgradeCap()) return false;
-    const cost = upgradeCost(it);
-    if (this.s.dust < cost) return false;
+  /** Upgrades one item (taken off its stack if needed) and returns it. */
+  upgrade(id: string): Item | null {
+    const found = this.s.items.find((i) => i.id === id);
+    if (!found || found.up >= this.upgradeCap()) return null;
+    const cost = upgradeCost(found);
+    if (this.s.dust < cost) return null;
     this.s.dust -= cost;
+    const it = this.takeOne(found);
     it.up++;
+    this.normalizeBag();
     this.recalc();
     this.emit('changed');
-    return true;
+    // after merging, the upgraded item may live on in a stack with another id
+    return this.s.items.find((i) => i === it) ?? this.s.items.find((i) => !this.isEquipped(i) && stackKey(i) === stackKey(it)) ?? null;
   }
 
-  /** Other unequipped items that could be fused together with this one. */
-  /** Throw an item away for a little Dreamdust. Equipped and locked items are safe. */
-  discard(id: string): number {
-    const it = this.s.items.find((i) => i.id === id);
-    if (!it || it.locked || this.isEquipped(it)) return 0;
-    const d = discardValue(it);
-    this.s.items = this.s.items.filter((i) => i !== it);
-    this.addDust(d);
-    this.emit('changed');
-    return d;
-  }
-
-  toggleLock(id: string): void {
-    const it = this.s.items.find((i) => i.id === id);
-    if (!it) return;
-    it.locked = !it.locked;
-    this.emit('changed');
-  }
-
-  /**
-   * What "Clean up" would throw away: unlocked spare items weaker than what is worn in
-   * their slot, except those that can still be fused (3 of a kind).
-   */
-  cleanupCandidates(): Item[] {
-    return this.s.items.filter((it) => {
-      if (it.locked || this.isEquipped(it)) return false;
-      const cur = this.equippedItem(it.slot);
-      if (!cur || itemPower(it) >= itemPower(cur)) return false;
-      return !this.canFuse(it);
-    });
-  }
-
-  cleanup(): { count: number; dust: number } {
-    const list = this.cleanupCandidates();
-    let dust = 0;
-    for (const it of list) dust += this.discard(it.id);
-    return { count: list.length, dust };
-  }
-
+  /** Spare items of the same slot and rarity that can be fused with this one. */
   fusionPartners(it: Item): Item[] {
     return this.s.items
-      .filter((o) => o.id !== it.id && o.slot === it.slot && o.rarity === it.rarity && !this.isEquipped(o) && !o.locked)
+      .filter((o) => o.id !== it.id && o.slot === it.slot && o.rarity === it.rarity && !this.isEquipped(o))
       .sort((a, b) => a.up - b.up || a.ilvl - b.ilvl);
+  }
+
+  /** How many items (counting stacks) could go into a fusion with this one, itself included. */
+  fusionUnits(it: Item): number {
+    return qty(it) + this.fusionPartners(it).reduce((a, o) => a + qty(o), 0);
   }
 
   canFuse(it: Item): boolean {
     const next = nextRarity(it.rarity);
     if (!next || RARITY_ORDER.indexOf(next) > RARITY_ORDER.indexOf(FUSION_MAX)) return false;
-    return this.fusionPartners(it).length >= FUSION_COUNT - 1;
+    return this.fusionUnits(it) >= FUSION_COUNT;
   }
 
   fuse(id: string): Item | null {
     const it = this.s.items.find((i) => i.id === id);
     if (!it || !this.canFuse(it)) return null;
-    const used = [it, ...this.fusionPartners(it).slice(0, FUSION_COUNT - 1)];
+    // use this item (or stack) first, then the weakest partners
+    let need = FUSION_COUNT;
+    const used: Item[] = [];
+    for (const src of [it, ...this.fusionPartners(it)]) {
+      if (need <= 0) break;
+      const take = Math.min(qty(src), need);
+      need -= take;
+      used.push(src);
+      src.n = qty(src) - take;
+    }
     const result: Item = {
       id: newId(),
       slot: it.slot,
@@ -395,10 +425,10 @@ export class GameModel extends Emitter {
       zone: Math.max(...used.map((u) => u.zone)),
     };
     const wasEquipped = this.isEquipped(it);
-    const usedIds = new Set(used.map((u) => u.id));
-    this.s.items = this.s.items.filter((i) => !usedIds.has(i.id));
+    this.s.items = this.s.items.filter((i) => qty(i) > 0);
     this.s.items.push(result);
     if (wasEquipped) this.s.equipped[it.slot] = result.id;
+    this.normalizeBag();
     this.recalc();
     this.emit('changed');
     return result;

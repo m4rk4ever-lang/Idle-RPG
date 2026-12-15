@@ -3,7 +3,7 @@ import { DREAMKNIGHT_PASSIVES, DREAMKNIGHT_SKILLS } from '../data/skills';
 import { LAST_ZONE, ZONES, monsterLevel } from '../data/zones';
 import { UI_ICONS } from '../art/manifest';
 import { Combat } from '../game/combat';
-import { Item, discardValue, itemName, itemPower, itemStats, nextRarity, upgradeCost } from '../game/items';
+import { Item, itemName, itemPower, itemStats, nextRarity, qty, upgradeCost } from '../game/items';
 import { GameModel } from '../game/model';
 import { OfflineResult } from '../game/offline';
 import { fmt, formatDuration } from '../game/time';
@@ -180,9 +180,9 @@ export class Ui {
     const sel = this.selected === it.id ? ' sel' : '';
     const eq = this.m.isEquipped(it) ? '<span class="eq">E</span>' : '';
     const better = !this.m.isEquipped(it) && this.isUpgrade(it) ? '<span class="better">▲</span>' : '';
-    const lock = it.locked ? '<span class="lk">🔒</span>' : '';
+    const count = qty(it) > 1 ? `<span class="qty">×${qty(it)}</span>` : '';
     return `<button class="tile${sel}" style="--r:${color}" data-act="select" data-id="${it.id}" ${extra}>
-      ${ic ? icon(ic, 'tile-ico') : s.icon}<span class="tile-lvl">${it.ilvl}</span><span class="tile-up">${it.up ? '+' + it.up : ''}</span>${eq}${better}${lock}</button>`;
+      ${ic ? icon(ic, 'tile-ico') : s.icon}<span class="tile-lvl">${it.ilvl}</span><span class="tile-up">${it.up ? '+' + it.up : ''}</span>${eq}${better}${count}</button>`;
   }
 
   private isUpgrade(it: Item): boolean {
@@ -217,18 +217,15 @@ export class Ui {
         ? `<div class="tiles">${bag.map((it) => this.itemTile(it, it.slot)).join('')}</div>`
         : '<p class="muted">Nothing here yet. Monsters drop gear now and then; bosses always drop 2.</p>';
     }
-    const junk = m.cleanupCandidates();
-    const junkDust = junk.reduce((a, it) => a + discardValue(it), 0);
     const full = m.bagCount >= B.gear.inventoryCap;
     return `
       <h3 class="section-title">Equipped</h3>
       <div class="tiles eqrow">${equipped}</div>
-      <div class="row between section-title"><h3>Bag <span class="${full ? 'full' : 'muted'}">${m.bagCount}/${B.gear.inventoryCap}</span></h3>
-        <button class="btn small ghost" data-act="cleanup" ${junk.length ? '' : 'disabled'}>Clean up${junk.length ? ` (${junk.length})` : ''}</button></div>
-      ${full ? '<p class="warn">Bag full: new drops turn into Dreamdust. Fuse, discard or clean up to make room.</p>' : ''}
+      <div class="row between section-title"><h3>Bag</h3><span class="${full ? 'full' : 'muted'}">${m.bagCount}/${B.gear.inventoryCap} slots</span></div>
+      ${full ? '<p class="warn">Bag full: new kinds of items turn into Dreamdust. Fuse to make room (copies of an item you already have still stack).</p>' : ''}
       <div class="chips">${chips}</div>
       ${body}
-      <p class="muted hint">Tap an item to compare, equip, upgrade, fuse or discard. ▲ = stronger than what you wear. Clean up throws away weaker, unlocked items you cannot fuse (≈${fmt(junkDust)} dust).</p>`;
+      <p class="muted hint">Identical items stack (×N) and share one slot. Tap one to compare, equip, upgrade or fuse. ▲ = stronger than what you wear.</p>`;
   }
 
   /** Item details slide up from the bottom, so they show right where you tapped. */
@@ -263,20 +260,18 @@ export class Ui {
     const cap = m.upgradeCap();
     const canUp = it.up < cap && m.s.dust >= cost;
     const next = nextRarity(it.rarity);
-    const partners = m.fusionPartners(it).length + 1;
+    const partners = m.fusionUnits(it);
     const fusable = m.canFuse(it);
     const fuseLabel = next && RARITY_ORDER.indexOf(next) <= RARITY_ORDER.indexOf('lucid') ? `Fuse → ${RARITIES[next].name} (${Math.min(partners, FUSION_COUNT)}/${FUSION_COUNT})` : 'Cannot fuse higher';
     return `<section class="card detail" style="--r:${r.color}">
       <div class="row between"><b class="rname">${r.name} ${itemName(it)}</b>
-        <span class="row gap"><button class="icon-btn" data-act="lock" data-id="${it.id}" title="Lock">${it.locked ? '🔒' : '🔓'}</button>
-        <button class="icon-btn" data-act="close" title="Close">✕</button></span></div>
-      <div class="muted small">${slotDef(it.slot).name} · item level ${it.ilvl} · upgrade +${it.up}${it.locked ? ' · locked' : ''}</div>
+        <button class="icon-btn" data-act="close" title="Close">✕</button></div>
+      <div class="muted small">${slotDef(it.slot).name} · item level ${it.ilvl} · upgrade +${it.up}${qty(it) > 1 ? ` · ×${qty(it)} in your bag` : ''}</div>
       ${line('Attack', st.atk, cs?.atk, fmt)}${line('HP', st.hp, cs?.hp, fmt)}${line('Crit', st.crit, cs?.crit, pct)}
       <div class="row gap wrap actions">
         ${m.isEquipped(it) ? '<span class="pill">Equipped</span>' : `<button class="btn" data-act="equip" data-id="${it.id}">Equip</button>`}
         <button class="btn" data-act="upgrade" data-id="${it.id}" ${canUp ? '' : 'disabled'}>Upgrade ${icon(UI_ICONS.dreamdust, 'ico-s')} ${fmt(cost)}</button>
         <button class="btn" data-act="fuse" data-id="${it.id}" ${fusable ? '' : 'disabled'}>${fuseLabel}</button>
-        ${m.isEquipped(it) || it.locked ? '' : `<button class="btn danger" data-act="discard" data-id="${it.id}">Discard +${fmt(discardValue(it))} ${icon(UI_ICONS.dreamdust, 'ico-s')}</button>`}
       </div>
       <small class="muted">Upgrade limit: +${cap} (2× hero level). Fusion keeps the highest upgrade level.</small>
     </section>`;
@@ -357,31 +352,15 @@ export class Ui {
         this.cat = el.dataset.cat as GearCat;
         this.selected = null;
         break;
-      case 'lock':
-        m.toggleLock(id);
-        break;
-      case 'discard':
-        if (!el.dataset.armed) {
-          el.dataset.armed = '1';
-          el.textContent = 'Tap again to discard';
-          return;
-        }
-        m.discard(id);
-        this.selected = null;
-        break;
-      case 'cleanup':
-        if (!el.dataset.armed) {
-          el.dataset.armed = '1';
-          el.textContent = `Discard ${m.cleanupCandidates().length}? Tap again`;
-          return;
-        }
-        m.cleanup();
-        break;
-      case 'equip':
+      case 'equip': {
+        const slot = m.s.items.find((i) => i.id === id)?.slot;
         m.equip(id);
+        // equipping from a stack wears a single copy with its own id: keep showing that one
+        if (slot) this.selected = m.s.equipped[slot] ?? null;
         break;
+      }
       case 'upgrade':
-        m.upgrade(id);
+        this.selected = m.upgrade(id)?.id ?? this.selected;
         break;
       case 'fuse': {
         const res = m.fuse(id);
