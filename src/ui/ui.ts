@@ -1,7 +1,7 @@
 import { B, FUSION_COUNT, RARITIES, RARITY_ORDER, SLOTS, SlotId, slotDef } from '../data/balance';
 import { DREAMKNIGHT_PASSIVES, DREAMKNIGHT_SKILLS } from '../data/skills';
 import { LAST_ZONE, STAGES, ZONES, blockBossStage, monsterLevel } from '../data/zones';
-import { UI_ICONS } from '../art/manifest';
+import { ART_PENDING, UI_ICONS, bgKey } from '../art/manifest';
 import { Combat } from '../game/combat';
 import { Item, collectKey, itemName, itemPower, itemStats, nextRarity, qty, upgradeCost } from '../game/items';
 import { GameModel } from '../game/model';
@@ -399,23 +399,54 @@ export class Ui {
       <p class="muted hint">${COMPANIONS_PLANNED - COMPANIONS.length} more companions arrive with the next acts. Party slots open with Pip, Brom and Moira; whoever is on the bench will later go gathering. Gear for companions comes with the Forge.</p>`;
   }
 
+  /** A dream as a picture card: its own scenery, its boss standing in it, progress along the bottom. */
+  private zoneCard(i: number): string {
+    const m = this.m;
+    const s = m.s;
+    const z = ZONES[i];
+    const locked = i > s.maxZone;
+    const here = i === s.zoneIndex;
+    const best = m.best(i);
+    const cleared = i < s.maxZone || best > STAGES;
+    const lo = monsterLevel(i, 1);
+    const hi = monsterLevel(i, STAGES);
+    const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
+    const p = z.palette;
+    const hasArt = !ART_PENDING.has(bgKey(z.id, 'sky'));
+    const scene = hasArt
+      ? `background-image:url(art/ui/zones/${z.id}.webp)`
+      : `background-image:radial-gradient(1.5px 1.5px at 18% 22%, #fff, transparent), radial-gradient(2px 2px at 62% 14%, #fff, transparent),
+          radial-gradient(1.5px 1.5px at 80% 38%, #fff8d0, transparent), radial-gradient(1.5px 1.5px at 40% 40%, #fff, transparent),
+          radial-gradient(ellipse 60% 30% at 30% 82%, ${hex(p.mid)}, transparent), radial-gradient(ellipse 50% 26% at 78% 86%, ${hex(p.far)}, transparent),
+          linear-gradient(${hex(p.skyTop)}, ${hex(p.skyBottom)} 72%, ${hex(p.ground)} 72%)`;
+    const portrait = (id: string, cls: string) =>
+      ART_PENDING.has(`mon_${id}`) ? '' : `<img class="${cls}" src="art/ui/portraits/${id}.webp" alt="" draggable="false">`;
+    const done = locked ? 0 : cleared ? STAGES : Math.min(best - 1, STAGES);
+    const segs = Array.from({ length: STAGES }, (_, k) => `<i class="${k < done ? 'on' : ''}${!locked && k === Math.min(best, STAGES) - 1 && !cleared ? ' now' : ''}"></i>`).join('');
+    const corner = locked
+      ? ''
+      : here
+        ? '<span class="zc-chip here">You are here</span>'
+        : `<span class="zc-chip go">${cleared ? '✓ ' : '<b>New!</b> '}Travel ›</span>`;
+    const prog = locked ? '' : i === LAST_ZONE && best > STAGES ? ` · stage ${best}` : cleared ? ' · cleared' : ` · stage ${Math.min(best, STAGES)}/${STAGES}`;
+    const prev = ZONES[i - 1]?.boss.name ?? '';
+    return `<button class="zone-card ${locked ? 'locked' : ''} ${here ? 'here' : ''}" ${locked || here ? 'disabled' : `data-act="travel" data-zone="${i}"`}>
+      <span class="zc-scene${hasArt ? '' : ' no-art'}" style="${scene}"></span>${hasArt ? '' : '<span class="zc-soon">Art coming</span>'}
+      <span class="zc-mons">${z.monsters.map((d) => portrait(d.id, 'zc-mon')).join('')}</span>
+      ${portrait(z.boss.id, 'zc-boss')}
+      <span class="zc-shade"></span>
+      <span class="zc-act">Act ${z.act}${z.actBoss ? ' · finale' : ''}</span>
+      ${corner}
+      <span class="zc-text"><b>${z.name}</b><small>Lv ${lo}–${hi}${i === LAST_ZONE ? '+' : ''}${prog}</small>
+        <small class="zc-boss-name">${locked ? `${LOCK_IMG} Defeat ${prev}` : `${z.actBoss ? 'Act boss' : 'Boss'}: ${z.boss.name}`}</small></span>
+      <span class="zc-bar">${segs}</span>
+    </button>`;
+  }
+
   private dreamsTab(): string {
     const m = this.m;
     const s = m.s;
-    const cards = ZONES.map((z, i) => {
-      const locked = i > s.maxZone;
-      const here = i === s.zoneIndex;
-      const best = m.best(i);
-      const cleared = i < s.maxZone || best > STAGES;
-      const lo = monsterLevel(i, 1);
-      const hi = monsterLevel(i, STAGES);
-      const prog = locked ? '' : i === LAST_ZONE && best > STAGES ? `stage ${best} open` : `stage ${Math.min(best, STAGES)}/${STAGES}`;
-      const status = locked ? '🔒 Defeat the previous boss' : here ? 'You are here' : cleared ? '✓ Cleared' : 'New!';
-      return `<div class="card zone ${locked ? 'locked' : ''} ${here ? 'here' : ''}">
-        <div class="grow"><b>${z.name}</b><small>Act ${z.act} · monster level ${lo}–${hi}${i === LAST_ZONE ? '+' : ''}${prog ? ' · ' + prog : ''}</small>
-        <small class="muted">${z.actBoss ? 'Act boss' : 'Boss'}: ${z.boss.name} · ${status}</small></div>
-        ${!locked && !here ? `<button class="btn small" data-act="travel" data-zone="${i}">Travel</button>` : ''}</div>`;
-    }).join('');
+    const cards = ZONES.map((z, i) => this.zoneCard(i)).join('');
 
     // stage picker for the current dream: one pip per stage of the current block of ten
     const best = m.best();
