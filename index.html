@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#312a5c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Dreamwalkers</title>
+  <meta name="claude:search" content="A playable prototype of a cozy idle adventure game for phones. A chibi Dreamknight auto-battles pillow monsters and candy creatures in side-scrolling dream worlds, levels up, collects and fuses gear, and keeps progressing while you are away. Pastel storybook art with a Hero, Gear and Dreams menu.">
+</head>
+<body>
+  <div id="app">
+    <header id="hud">
+      <div class="hud-row">
+        <div class="lvl" id="hud-level">Lv 1</div>
+        <div class="bar xp"><div id="hud-xp"></div></div>
+        <div class="dust"><img src="art/ui/dreamdust.png" alt=""><span id="hud-dust">0</span></div>
+      </div>
+      <div class="hud-row small">
+        <span id="hud-zone">Pillow Fields</span>
+        <span class="bar boss"><span id="hud-boss"></span></span>
+        <span id="hud-status"></span>
+      </div>
+    </header>
+    <div id="battle"></div>
+    <nav id="tabs">
+      <button data-tab="hero" class="active">Hero<span id="tab-hero-badge" class="badge" hidden></span></button>
+      <button data-tab="gear">Gear</button>
+      <button data-tab="dreams">Dreams</button>
+    </nav>
+    <main id="panel"></main>
+    <div id="modal" hidden></div>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

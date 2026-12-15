@@ -1,0 +1,115 @@
+// All tuning knobs live here. Numbers are a starting point, to be tuned with play-testing.
+
+export const B = {
+  saveKey: 'dreamwalkers.save.v1',
+  autosaveSeconds: 10,
+
+  offline: {
+    capHours: 8,
+    minSeconds: 60, // shorter absences are not reported
+    nightStartHour: 0,
+    nightEndHour: 6,
+    nightMinOverlapHours: 3,
+    chunkSeconds: 60,
+  },
+
+  hero: {
+    hp: 120,
+    atk: 12,
+    interval: 0.9, // seconds between auto-attacks
+    crit: 0.05,
+    critMult: 2,
+    growth: 1.09, // per level, for hp and atk
+    regenFight: 0.01, // fraction of max hp per second while fighting
+    healTravel: 0.35, // fraction of max hp per second between fights
+    maxCrit: 0.6,
+  },
+
+  xp: { base: 20, growth: 1.3 },
+
+  monster: {
+    hp: 28,
+    atk: 5,
+    hpGrowth: 1.18,
+    atkGrowth: 1.16,
+    interval: 1.4,
+    xp: 5,
+    xpGrowth: 1.14,
+    dust: 3,
+    dustGrowth: 1.13,
+  },
+
+  boss: { hpMult: 18, atkMult: 2.2, xpMult: 15, dustMult: 20, timer: 30, retryKills: 10, drops: 2 },
+
+  world: {
+    heroX: 170,
+    meleeReach: 110,
+    enemySpacing: 100,
+    spawnX: 780,
+    walkSpeed: 170,
+    travelTime: 1.2,
+    respawnTime: 3,
+    depthLevelStep: 4, // monster levels added per "Deeper Dream" in the last zone
+    slowFactor: 0.6,
+    slowDuration: 3,
+  },
+
+  gear: {
+    dropChance: 0.05,
+    inventoryCap: 40,
+    ilvlGrowth: 1.15,
+    upgradeCostBase: 15,
+    upgradeCostGrowth: 1.2,
+    upgradeCostIlvlGrowth: 1.13,
+    softCapMult: 2, // item upgrade level max = 2x hero level
+    overflowDustPerIlvl: 4,
+  },
+
+  skills: { maxRank: 20, cdReductionPerRank: 0.02, loadoutSize: 4 },
+};
+
+export type RarityId = 'common' | 'rare' | 'epic' | 'lucid' | 'nightmare';
+export const RARITY_ORDER: RarityId[] = ['common', 'rare', 'epic', 'lucid', 'nightmare'];
+
+export interface RarityDef {
+  name: string;
+  color: string;
+  mult: number; // base stat multiplier
+  growth: number; // compounding stat growth per upgrade level
+  drop: number; // weight for normal drops
+  bossDrop: number; // weight for boss drops
+}
+
+export const RARITIES: Record<RarityId, RarityDef> = {
+  common: { name: 'Common', color: '#b8b8c8', mult: 1, growth: 0.01, drop: 80, bossDrop: 40 },
+  rare: { name: 'Rare', color: '#5fd37a', mult: 1.6, growth: 0.015, drop: 17, bossDrop: 45 },
+  epic: { name: 'Epic', color: '#5aa8ff', mult: 2.5, growth: 0.02, drop: 3, bossDrop: 15 },
+  lucid: { name: 'Lucid', color: '#b57bff', mult: 4, growth: 0.03, drop: 0, bossDrop: 0 },
+  nightmare: { name: 'Nightmare', color: '#ff4d6d', mult: 6.5, growth: 0.04, drop: 0, bossDrop: 0 },
+};
+
+/** Dream Fusion goes up to and including this rarity; Nightmare is smith-only. */
+export const FUSION_MAX: RarityId = 'lucid';
+export const FUSION_COUNT = 3;
+
+export type SlotId = 'weapon' | 'helm' | 'armor' | 'boots' | 'charm';
+
+export interface SlotDef {
+  id: SlotId;
+  name: string;
+  noun: string;
+  icon: string;
+  atk: number;
+  hp: number;
+  crit: number;
+}
+
+export const SLOTS: SlotDef[] = [
+  { id: 'weapon', name: 'Weapon', noun: 'Sword', icon: '🗡️', atk: 4, hp: 0, crit: 0 },
+  { id: 'helm', name: 'Helm', noun: 'Helm', icon: '⛑️', atk: 0, hp: 25, crit: 0 },
+  { id: 'armor', name: 'Armor', noun: 'Plate', icon: '🛡️', atk: 0, hp: 40, crit: 0 },
+  { id: 'boots', name: 'Boots', noun: 'Greaves', icon: '🥾', atk: 1.5, hp: 10, crit: 0 },
+  { id: 'charm', name: 'Charm', noun: 'Charm', icon: '🔮', atk: 1, hp: 0, crit: 0.012 },
+];
+
+export const slotDef = (id: SlotId): SlotDef => SLOTS.find((s) => s.id === id)!;
