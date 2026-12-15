@@ -44,7 +44,8 @@ export const B = {
   world: {
     heroX: 170, // the hero stays at this screen x; walking scrolls the world instead
     heroFront: 55, // px from heroX to the hero's front, where sword hits land
-    reachOverlap: 0.8, // share of an enemy's half width that may overlap the hero's front
+    reachFactor: 0.8, // enemy centre = hero front + half its width × this (1 = edges just touch)
+    bossReachFactor: 1.05, // big bosses stand a little apart so they don't cover the hero
     queueGap: 0.8, // waiting enemies stand this share of their widths apart (overlap a bit)
     spawnX: 780, // just off the right edge of the 720px view
     heroWalk: 200, // px/s the world scrolls while the hero walks
@@ -67,6 +68,7 @@ export const B = {
     upgradeCostIlvlGrowth: 1.13,
     softCapMult: 2, // item upgrade level max = 2x hero level
     overflowDustPerIlvl: 4,
+    discardRefund: 0.5, // share of upgrade dust returned when discarding
   },
 
   skills: { maxRank: 20, cdReductionPerRank: 0.02, loadoutSize: 4 },

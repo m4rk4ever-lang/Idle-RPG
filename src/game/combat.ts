@@ -43,8 +43,9 @@ export class Combat extends Emitter {
   private uid = 1;
 
   /** Where the front enemy stops: its edge just overlapping the hero's front. */
-  static reach(def: MonsterDef): number {
-    return B.world.heroX + B.world.heroFront + (def.w / 2) * B.world.reachOverlap;
+  static reach(def: MonsterDef, boss = false): number {
+    const f = def.reach ?? (boss ? B.world.bossReachFactor : B.world.reachFactor);
+    return B.world.heroX + B.world.heroFront + (def.w / 2) * f;
   }
 
   /** Average time from a group appearing to the first blow, used by the offline simulation. */
@@ -57,7 +58,7 @@ export class Combat extends Emitter {
   private slots(): number[] {
     const out: number[] = [];
     this.enemies.forEach((e, i) => {
-      if (i === 0) out.push(Combat.reach(e.def));
+      if (i === 0) out.push(Combat.reach(e.def, e.boss));
       else {
         const prev = this.enemies[i - 1];
         out.push(out[i - 1] + ((prev.def.w + e.def.w) / 2) * B.world.queueGap);

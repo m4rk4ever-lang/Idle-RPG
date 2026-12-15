@@ -11,6 +11,7 @@ export interface MonsterDef {
   w: number; // visible on-screen width in px (placeholder size, melee reach, spacing)
   h: number; // on-screen height in px
   shape: Shape;
+  reach?: number; // own reach factor, overrides the default (see B.world.reachFactor)
 }
 
 export interface ZoneDef {
@@ -70,7 +71,7 @@ export const ZONES: ZoneDef[] = [
       { id: 'gummy_bear', name: 'Gummy Bear', hp: 1.1, atk: 1, color: 0x7fe3a0, w: 86, h: 145, shape: 'blob' },
       { id: 'licorice_snake', name: 'Licorice Snake', hp: 0.9, atk: 1.25, color: 0x4a3550, w: 120, h: 110, shape: 'long' },
     ],
-    boss: { id: 'queen_gumdrop', name: 'Queen Gumdrop', hp: 1, atk: 1, color: 0xff6fae, w: 210, h: 250, shape: 'tall' },
+    boss: { id: 'queen_gumdrop', name: 'Queen Gumdrop', hp: 1, atk: 1, color: 0xff6fae, w: 210, h: 250, shape: 'tall', reach: 1.2 },
     itemPrefix: 'Peppermint',
     palette: {
       skyTop: 0xd8fff0,

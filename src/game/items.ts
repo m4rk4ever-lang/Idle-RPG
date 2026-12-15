@@ -8,6 +8,7 @@ export interface Item {
   ilvl: number; // monster level it dropped at
   up: number; // upgrade level, no hard cap
   zone: number;
+  locked?: boolean; // protected from discarding and clean-up
 }
 
 export interface ItemStats {
@@ -64,6 +65,13 @@ export function upgradeCost(it: Item): number {
 
 export function overflowDust(it: Item): number {
   return Math.ceil(B.gear.overflowDustPerIlvl * Math.pow(B.gear.ilvlGrowth, it.ilvl - 1) * RARITIES[it.rarity].mult);
+}
+
+/** Dreamdust back for discarding: the bag-full value plus half the dust spent on upgrades. */
+export function discardValue(it: Item): number {
+  let spent = 0;
+  for (let u = 0; u < it.up; u++) spent += upgradeCost({ ...it, up: u });
+  return overflowDust(it) + Math.floor(spent * B.gear.discardRefund);
 }
 
 export function nextRarity(r: RarityId): RarityId | null {

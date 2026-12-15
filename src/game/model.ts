@@ -2,7 +2,7 @@ import { B, FUSION_COUNT, FUSION_MAX, RARITY_ORDER, SlotId } from '../data/balan
 import { DREAMKNIGHT_PASSIVES, DREAMKNIGHT_SKILLS, ActiveSkillDef } from '../data/skills';
 import { LAST_ZONE, MonsterDef, ZONES, ZoneDef, monsterLevel, monsterStats } from '../data/zones';
 import { Emitter } from './emitter';
-import { Item, itemStats, makeItem, nextRarity, overflowDust, upgradeCost, newId } from './items';
+import { Item, discardValue, itemPower, itemStats, makeItem, nextRarity, overflowDust, upgradeCost, newId } from './items';
 import { SaveState, writeState } from './save';
 
 export interface Stats {
@@ -332,9 +332,47 @@ export class GameModel extends Emitter {
   }
 
   /** Other unequipped items that could be fused together with this one. */
+  /** Throw an item away for a little Dreamdust. Equipped and locked items are safe. */
+  discard(id: string): number {
+    const it = this.s.items.find((i) => i.id === id);
+    if (!it || it.locked || this.isEquipped(it)) return 0;
+    const d = discardValue(it);
+    this.s.items = this.s.items.filter((i) => i !== it);
+    this.addDust(d);
+    this.emit('changed');
+    return d;
+  }
+
+  toggleLock(id: string): void {
+    const it = this.s.items.find((i) => i.id === id);
+    if (!it) return;
+    it.locked = !it.locked;
+    this.emit('changed');
+  }
+
+  /**
+   * What "Clean up" would throw away: unlocked spare items weaker than what is worn in
+   * their slot, except those that can still be fused (3 of a kind).
+   */
+  cleanupCandidates(): Item[] {
+    return this.s.items.filter((it) => {
+      if (it.locked || this.isEquipped(it)) return false;
+      const cur = this.equippedItem(it.slot);
+      if (!cur || itemPower(it) >= itemPower(cur)) return false;
+      return !this.canFuse(it);
+    });
+  }
+
+  cleanup(): { count: number; dust: number } {
+    const list = this.cleanupCandidates();
+    let dust = 0;
+    for (const it of list) dust += this.discard(it.id);
+    return { count: list.length, dust };
+  }
+
   fusionPartners(it: Item): Item[] {
     return this.s.items
-      .filter((o) => o.id !== it.id && o.slot === it.slot && o.rarity === it.rarity && !this.isEquipped(o))
+      .filter((o) => o.id !== it.id && o.slot === it.slot && o.rarity === it.rarity && !this.isEquipped(o) && !o.locked)
       .sort((a, b) => a.up - b.up || a.ilvl - b.ilvl);
   }
 
