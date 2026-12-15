@@ -2,13 +2,13 @@ import { B } from '../data/balance';
 import { GameModel, Report, emptyReport } from './model';
 import { Combat } from './combat';
 import { isSleepAbsence } from './time';
-import { companionDef } from '../data/companions';
 
 /** HP the hero gets back per second of fighting: regen, Pip, the Aegis shield. */
 function sustain(m: GameModel): number {
   const st = m.stats;
   let hps = st.maxHp * B.hero.regenFight;
-  hps += (st.maxHp * m.pipHeal()) / companionDef('pip')!.skills[0].cd;
+  for (const { sk, power } of m.partySkills()) if (sk.effect === 'heal') hps += (st.maxHp * power) / sk.cd;
+  hps += st.maxHp * m.partyBonus('regen');
   for (const sk of m.activeSkills()) if (sk.def.shield) hps += (st.maxHp * sk.mult) / sk.cd;
   return hps;
 }
@@ -16,7 +16,8 @@ function sustain(m: GameModel): number {
 /** Damage per second one enemy deals to the party, after Brom's bonus and his Stitch Shield. */
 function incoming(m: GameModel, atk: number): number {
   let perSec = (atk / B.monster.interval) * m.damageTakenMult();
-  if (m.bromAtk() > 0) perSec -= (atk * m.damageTakenMult()) / companionDef('brom')!.skills[1].cd;
+  // a guard takes one blow per cooldown
+  for (const { sk } of m.partySkills()) if (sk.effect === 'guard') perSec -= (atk * m.damageTakenMult()) / sk.cd;
   return Math.max(0, perSec);
 }
 
@@ -36,9 +37,18 @@ function dps(m: GameModel, group: number) {
   // Vigil's Rhythm: one swing in five is a sure crit
   const autoCrit = m.rank('vigils_rhythm') > 0 ? (critFactor * 4 + st.critMult) / 5 : critFactor;
   const auto = (st.atk * autoCrit) / st.interval;
-  const brom = (st.atk * m.bromAtk() * critFactor) / companionDef('brom')!.skills[0].cd;
-  let single = auto + brom;
-  let groupDps = auto + brom;
+  let single = auto;
+  let groupDps = auto;
+  for (const { sk, power } of m.partySkills()) {
+    const d = (st.atk * power * critFactor) / sk.cd;
+    if (sk.effect === 'strike') {
+      single += d;
+      groupDps += d;
+    } else if (sk.effect === 'strikeAll') {
+      single += d;
+      groupDps += d * group;
+    }
+  }
   for (const sk of m.activeSkills()) {
     if (sk.def.shield) continue;
     const d = (st.atk * sk.mult * critFactor) / sk.cd;
@@ -102,7 +112,7 @@ export function simulateOffline(m: GameModel, start: number, end: number): Offli
   const awaySeconds = Math.max(0, (end - start) / 1000);
   const capHours = B.offline.capHours + m.s.capBonusHours;
   m.s.capBonusHours = 0; // an Extra Pillow lasts for one absence
-  m.rewardMult = m.offlineMult(); // Pip's bonus
+  m.rewardMult = m.offlineMult(); // Pip's bonus (Crinkle's dust bonus applies everywhere)
   const cap = capHours * 3600;
   const seconds = Math.min(awaySeconds, cap);
   const report = emptyReport();

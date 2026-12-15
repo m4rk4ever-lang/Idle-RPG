@@ -1,6 +1,5 @@
 import { B } from '../data/balance';
 import { MonsterDef } from '../data/zones';
-import { COMPANION_TUNING as CT, companionDef } from '../data/companions';
 import { Emitter } from './emitter';
 import { BossKind, GameModel } from './model';
 
@@ -46,6 +45,7 @@ export class Combat extends Emitter {
   shield = 0;
   /** Brom's Stitch Shield is up: he takes the next enemy hit. */
   guard = false;
+  guardBy = '';
   private compTimers: Record<string, number> = {};
   private autoCount = 0;
   private uid = 1;
@@ -127,29 +127,48 @@ export class Combat extends Emitter {
     return true;
   }
 
-  /** Companions act during fights: Pip heals and soothes, Brom swipes and guards. */
+  /** Companions act during fights, each skill on its own timer. */
   private companions(dt: number, inRange: boolean): void {
     const m = this.m;
-    const pip = companionDef('pip')!;
-    const brom = companionDef('brom')!;
-    if (m.pipHeal() > 0) {
-      if (this.heroHp < m.stats.maxHp && this.ready('pip0', pip.skills[0].cd, dt)) {
-        this.emit('companion', { id: 'pip', skill: 0 });
-        this.heal(m.stats.maxHp * m.pipHeal(), 'pip');
-      }
-      if (inRange && this.enemies.length && this.ready('pip1', pip.skills[1].cd, dt)) {
-        this.emit('companion', { id: 'pip', skill: 1 });
-        for (const e of this.enemies) e.slowUntil = Math.max(e.slowUntil, this.time + CT.lullabySeconds);
-      }
-    }
-    if (m.bromAtk() > 0) {
-      if (inRange && this.ready('brom0', brom.skills[0].cd, dt)) {
-        this.emit('companion', { id: 'brom', skill: 0 });
-        this.later(0.15, () => this.enemies[0] && this.hit(this.enemies[0], m.stats.atk * m.bromAtk(), 'brom'));
-      }
-      if (!this.guard && inRange && this.ready('brom1', brom.skills[1].cd, dt)) {
-        this.guard = true;
-        this.emit('companion', { id: 'brom', skill: 1 });
+    const st = m.stats;
+    const regen = m.partyBonus('regen');
+    if (regen > 0) this.heroHp = Math.min(st.maxHp, this.heroHp + st.maxHp * regen * dt);
+    for (const { id, k, sk, power } of m.partySkills()) {
+      const key = `${id}${k}`;
+      switch (sk.effect) {
+        case 'heal':
+          if (this.heroHp < st.maxHp && this.ready(key, sk.cd, dt)) {
+            this.emit('companion', { id, skill: k, effect: sk.effect });
+            this.heal(st.maxHp * power, id);
+          }
+          break;
+        case 'slow':
+          if (inRange && this.enemies.length && this.ready(key, sk.cd, dt)) {
+            this.emit('companion', { id, skill: k, effect: sk.effect });
+            for (const e of this.enemies) e.slowUntil = Math.max(e.slowUntil, this.time + (sk.seconds ?? 3));
+          }
+          break;
+        case 'strike':
+          if (inRange && this.ready(key, sk.cd, dt)) {
+            this.emit('companion', { id, skill: k, effect: sk.effect });
+            this.later(0.15, () => this.enemies[0] && this.hit(this.enemies[0], st.atk * power, id));
+          }
+          break;
+        case 'strikeAll':
+          if (inRange && this.enemies.length && this.ready(key, sk.cd, dt)) {
+            this.emit('companion', { id, skill: k, effect: sk.effect });
+            this.later(0.25, () => {
+              for (const e of [...this.enemies]) this.hit(e, st.atk * power, id);
+            });
+          }
+          break;
+        case 'guard':
+          if (!this.guard && inRange && this.ready(key, sk.cd, dt)) {
+            this.guard = true;
+            this.guardBy = id;
+            this.emit('companion', { id, skill: k, effect: sk.effect });
+          }
+          break;
       }
     }
   }
@@ -158,7 +177,7 @@ export class Combat extends Emitter {
   private heroTakes(atk: number): void {
     if (this.guard) {
       this.guard = false;
-      this.emit('blocked', 'brom');
+      this.emit('blocked', this.guardBy);
       return;
     }
     let dmg = atk * this.m.damageTakenMult();

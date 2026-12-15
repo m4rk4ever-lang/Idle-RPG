@@ -1,6 +1,6 @@
 import { B, FUSION_COUNT, FUSION_MAX, RARITY_ORDER, SlotId } from '../data/balance';
 import { DREAMKNIGHT_PASSIVES, DREAMKNIGHT_SKILLS, ActiveSkillDef } from '../data/skills';
-import { COMPANIONS, COMPANION_TUNING as CT, companionDef } from '../data/companions';
+import { BonusKind, COMPANIONS, CompanionSkill, MAX_PARTY, companionDef } from '../data/companions';
 import { LAST_ZONE, MonsterDef, STAGES, ZONES, ZoneDef, blockBossStage, eliteChance, isBossStage, monsterLevel, monsterStats, stageGroup } from '../data/zones';
 import { Emitter } from './emitter';
 import { Item, collectKey, itemStats, makeItem, nextRarity, overflowDust, upgradeCost, newId, qty, stackKey } from './items';
@@ -217,9 +217,9 @@ export class GameModel extends Emitter {
     return this.s.party.includes(id);
   }
 
-  /** Slots open with the companions themselves (Pip opens the first, Brom the second). */
+  /** Slots open with certain companions (Pip, Brom, Moira); others can wait on the bench. */
   get partySlots(): number {
-    return Math.min(3, Object.keys(this.s.companions).length);
+    return Math.min(MAX_PARTY, Object.keys(this.s.companions).filter((id) => companionDef(id)?.opensSlot).length);
   }
 
   companionLevel(id: string): number {
@@ -241,31 +241,41 @@ export class GameModel extends Emitter {
     this.emit('changed');
   }
 
-  /** Active party companion's level, 0 when not in the party. */
-  private active(id: string): number {
-    return this.inParty(id) ? this.companionLevel(id) : 0;
+  /** Strength of a companion skill at the companion's level (share of hero attack or max HP). */
+  skillPower(id: string, sk: CompanionSkill): number {
+    const l = this.companionLevel(id);
+    if (!l || sk.base === undefined) return 0;
+    return Math.min(sk.max ?? Infinity, sk.base + (sk.perLevel ?? 0) * (l - 1));
   }
 
-  /** Soft Glow: share of the hero's max HP healed per cast. */
-  pipHeal(): number {
-    const l = this.active('pip');
-    return l ? Math.min(CT.pipHealMax, CT.pipHealBase + CT.pipHealPerLevel * (l - 1)) : 0;
+  /** Every skill of every companion in the party. */
+  partySkills(): { id: string; k: number; sk: CompanionSkill; power: number }[] {
+    const out: { id: string; k: number; sk: CompanionSkill; power: number }[] = [];
+    for (const id of this.s.party) {
+      const d = companionDef(id);
+      if (!d) continue;
+      d.skills.forEach((sk, k) => out.push({ id, k, sk, power: this.skillPower(id, sk) }));
+    }
+    return out;
   }
 
-  /** Paw Swipe: share of the hero's attack. */
-  bromAtk(): number {
-    const l = this.active('brom');
-    return l ? Math.min(CT.bromAtkMax, CT.bromAtkBase + CT.bromAtkPerLevel * (l - 1)) : 0;
+  /** Combined fixed bonus of this kind from the party (multipliers multiply, regen adds up). */
+  partyBonus(kind: BonusKind): number {
+    let v = kind === 'regen' ? 0 : 1;
+    for (const id of this.s.party) {
+      const d = companionDef(id);
+      if (d?.bonusKind !== kind) continue;
+      v = kind === 'regen' ? v + d.bonusValue : v * d.bonusValue;
+    }
+    return v;
   }
 
-  /** Damage the party takes (Brom's bonus). */
   damageTakenMult(): number {
-    return this.active('brom') ? CT.bromDamageTaken : 1;
+    return this.partyBonus('damageTaken');
   }
 
-  /** Pip's bonus: more Dreamdust and XP while away. */
   offlineMult(): number {
-    return this.active('pip') ? CT.pipOfflineBonus : 1;
+    return this.partyBonus('offline');
   }
 
   private companionXp(amount: number): void {
@@ -371,7 +381,7 @@ export class GameModel extends Emitter {
     this.s.totals.kills++;
     if (this.s.grindBoss) this.s.grindKills++;
     this.gainXp(m.xp * this.rewardMult, report);
-    this.addDust(m.dust * this.rewardMult, report);
+    this.addDust(m.dust * this.rewardMult * this.partyBonus('dust'), report);
     if (report) report.kills++;
     this.stageProgress();
     const chance = B.gear.dropChance * (elite ? B.stage.elite.drop : 1);
@@ -426,7 +436,7 @@ export class GameModel extends Emitter {
     const boss = this.zone.boss;
     const m = this.monster(boss, true);
     this.gainXp(m.xp, report);
-    this.addDust(m.dust, report);
+    this.addDust(m.dust * this.partyBonus('dust'), report);
     for (let i = 0; i < B.boss.drops; i++) this.addItem(makeItem(this.monsterLevel, this.s.zoneIndex, true), report);
     this.s.totals.bosses++;
     if (report) report.bossesWon.push(boss.name);

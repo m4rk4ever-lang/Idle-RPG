@@ -7,7 +7,7 @@ import { GameModel } from '../game/model';
 import { fmt } from '../game/time';
 import { play } from '../game/sfx';
 import { settings } from '../game/settings';
-import { companionDef } from '../data/companions';
+import { COMPANIONS, companionDef } from '../data/companions';
 
 export const VIEW_W = 720;
 export const VIEW_H = 460;
@@ -44,6 +44,7 @@ export class BattleScene extends Phaser.Scene {
   private bossTime!: Phaser.GameObjects.Text;
   private shownZone = -1;
   private comps = new Map<string, Phaser.GameObjects.Image>();
+  private shownParty = '';
   private compBusy = new Set<string>();
   private aegis!: Phaser.GameObjects.Ellipse;
 
@@ -94,13 +95,13 @@ export class BattleScene extends Phaser.Scene {
       this.heroHurt();
     });
     c.on('heroDeath', () => this.heroDeath());
-    c.on('companion', (d: { id: string; skill: number }) => this.companionAct(d));
+    c.on('companion', (d: { id: string; skill: number; effect: string }) => this.companionAct(d));
     c.on('heal', (d: { amount: number; source: string }) => {
       if (d.amount >= this.m.stats.maxHp * 0.02) this.floatText(B.world.heroX - 30, GROUND_Y - HERO_H - 4, `+${fmt(d.amount)}`, '#8ff0b4', 22);
     });
     c.on('blocked', (by: string) => {
-      this.floatText(B.world.heroX + 30, GROUND_Y - HERO_H + 10, by === 'brom' ? 'Brom blocks!' : 'Absorbed', '#bfe6ff', 20);
-      if (by === 'brom') this.comps.get('brom')?.clearTint();
+      this.floatText(B.world.heroX + 30, GROUND_Y - HERO_H + 10, by && by !== 'aegis' ? `${companionDef(by)?.name ?? ''} blocks!` : 'Absorbed', '#bfe6ff', 20);
+      this.comps.get(by)?.clearTint();
     });
     c.on('shield', () => this.fx('fx_wave', B.world.heroX, GROUND_Y - HERO_H / 2, 0.5, 400));
     this.m.on('companionJoined', (id: string) => {
@@ -199,6 +200,30 @@ export class BattleScene extends Phaser.Scene {
       g.fillStyle(0xffe27a).fillCircle(32, 32, 21);
       g.fillStyle(0x312a5c).fillCircle(37, 29, 3).fillCircle(46, 29, 3);
     });
+    mk('comp_crinkle', 100, 100, () => {
+      // a paper boat with a little captain's hat
+      g.lineStyle(3, 0x312a5c, 0.55);
+      g.fillStyle(0xf4efe0).fillTriangle(6, 62, 94, 62, 72, 92).fillTriangle(6, 62, 28, 92, 72, 92);
+      g.strokeTriangle(6, 62, 94, 62, 50, 92);
+      g.fillStyle(0xfffaf0).fillTriangle(50, 8, 50, 60, 88, 60).strokeTriangle(50, 8, 50, 60, 88, 60);
+      g.fillStyle(0x312a5c).fillCircle(66, 44, 3).fillCircle(76, 44, 3);
+      g.fillStyle(0x3d5a99).fillTriangle(40, 12, 62, 12, 51, 0);
+    });
+    mk('comp_moira', 140, 80, () => {
+      // a round whale with a moon-glow belly, facing right
+      g.lineStyle(3, 0x312a5c, 0.55);
+      g.fillStyle(0x7f8fe0).fillTriangle(4, 22, 4, 62, 34, 42);
+      g.fillStyle(0x7f8fe0).fillEllipse(80, 42, 110, 66).strokeEllipse(80, 42, 110, 66);
+      g.fillStyle(0xfff3c4).fillEllipse(88, 56, 60, 22);
+      g.fillStyle(0x312a5c).fillCircle(112, 32, 4);
+    });
+    for (const d of COMPANIONS) {
+      // any other companion: a simple coloured shape until its art arrives
+      mk(`comp_${d.id}`, 80, 80, () => {
+        g.fillStyle(d.color).fillCircle(40, 40, 36);
+        g.fillStyle(0x312a5c).fillCircle(50, 34, 4).fillCircle(64, 34, 4);
+      });
+    }
     mk('comp_brom', 110, 120, () => {
       g.lineStyle(4, 0x312a5c, 0.55);
       g.fillStyle(0xb58463).fillCircle(30, 22, 15).fillCircle(78, 22, 15);
@@ -249,49 +274,73 @@ export class BattleScene extends Phaser.Scene {
 
   // ---------- companions ----------
 
-  private static readonly COMP_POS: Record<string, { x: number; y: number; h: number }> = {
-    brom: { x: B.world.heroX - 92, y: GROUND_Y, h: 118 },
-    pip: { x: B.world.heroX - 100, y: GROUND_Y - 170, h: 46 },
-  };
+  /** Where each party member walks: ground members queue behind the hero, flyers float above. */
+  private compPos(id: string): { x: number; y: number; h: number; flies: boolean } {
+    const d = companionDef(id)!;
+    const same = this.m.s.party.filter((p) => companionDef(p)?.flies === d.flies);
+    const i = Math.max(0, same.indexOf(id));
+    const hx = B.world.heroX;
+    return d.flies
+      ? { x: hx - 110 + i * 70, y: GROUND_Y - 165 - i * 70, h: d.size, flies: true }
+      : { x: hx - 95 - i * 75, y: GROUND_Y, h: d.size, flies: false };
+  }
 
   /** Keep the companion sprites in step with the party. */
   private syncCompanions() {
-    for (const id of ['pip', 'brom']) {
-      const want = this.m.inParty(id);
-      const have = this.comps.get(id);
-      if (want && !have) {
-        const pos = BattleScene.COMP_POS[id];
-        const img = this.add.image(pos.x, pos.y, `comp_${id}`).setOrigin(0.5, id === 'pip' ? 0.5 : 1).setDepth(id === 'pip' ? 7 : 4);
-        img.setScale(pos.h / img.height);
-        img.setData('scale', img.scaleX);
-        this.comps.set(id, img);
-        img.setAlpha(0);
-        this.tweens.add({ targets: img, alpha: 1, duration: 300 });
-      } else if (!want && have) {
-        have.destroy();
+    const party = this.m.s.party.join(',');
+    if (party === this.shownParty) return;
+    this.shownParty = party;
+    for (const [id, img] of this.comps) {
+      if (!this.m.inParty(id)) {
+        img.destroy();
         this.comps.delete(id);
       }
     }
+    for (const id of this.m.s.party) {
+      const pos = this.compPos(id);
+      let img = this.comps.get(id);
+      if (!img) {
+        img = this.add.image(pos.x, pos.y, `comp_${id}`).setOrigin(0.5, pos.flies ? 0.5 : 1).setDepth(pos.flies ? 7 : 4);
+        img.setScale(pos.h / img.height);
+        img.setData('scale', img.scaleX);
+        img.setAlpha(0);
+        this.tweens.add({ targets: img, alpha: 1, duration: 300 });
+        this.comps.set(id, img);
+      }
+      img.x = pos.x;
+    }
   }
 
-  private companionAct(d: { id: string; skill: number }) {
+  private companionAct(d: { id: string; skill: number; effect: string }) {
     const img = this.comps.get(d.id);
     if (!img) return;
-    const pos = BattleScene.COMP_POS[d.id];
+    const pos = this.compPos(d.id);
     const def = companionDef(d.id)!;
-    if (d.id === 'pip' && d.skill === 0) {
-      this.fx('fx_levelup', B.world.heroX, GROUND_Y - 80, 0.4, 500);
-      this.tweens.add({ targets: img, scale: img.getData('scale') * 1.3, duration: 160, yoyo: true });
-    } else if (d.id === 'pip' && d.skill === 1) {
-      for (const e of this.c.enemies) this.floatText(e.x, GROUND_Y - e.def.h - 20, '♪ zz', '#cfc8ff', 22, 900);
-      this.floatText(pos.x, pos.y - 40, def.skills[1].name, '#ffe9a3', 18, 900);
-    } else if (d.id === 'brom' && d.skill === 0) {
-      if (this.compBusy.has('brom')) return;
-      this.compBusy.add('brom');
-      this.tweens.add({ targets: img, x: pos.x + 46, duration: 150, yoyo: true, ease: 'Quad.easeOut', onComplete: () => this.compBusy.delete('brom') });
-    } else if (d.id === 'brom' && d.skill === 1) {
-      this.floatText(pos.x, GROUND_Y - pos.h - 20, def.skills[1].name, '#ffe27a', 18, 900);
-      img.setTint(0xfff0b0);
+    const name = def.skills[d.skill].name;
+    switch (d.effect) {
+      case 'heal':
+        this.fx('fx_levelup', B.world.heroX, GROUND_Y - 80, 0.4, 500);
+        this.tweens.add({ targets: img, scale: img.getData('scale') * 1.25, duration: 160, yoyo: true });
+        break;
+      case 'slow':
+        for (const e of this.c.enemies) this.floatText(e.x, GROUND_Y - e.def.h - 20, '♪ zz', '#cfc8ff', 22, 900);
+        this.floatText(pos.x, pos.y - pos.h, name, '#ffe9a3', 18, 900);
+        break;
+      case 'strike':
+        if (this.compBusy.has(d.id)) return;
+        this.compBusy.add(d.id);
+        this.tweens.add({ targets: img, x: pos.x + (pos.flies ? 25 : 46), duration: 140, yoyo: true, ease: 'Quad.easeOut', onComplete: () => this.compBusy.delete(d.id) });
+        break;
+      case 'strikeAll': {
+        this.floatText(pos.x, pos.y - pos.h, name, '#bfe6ff', 18, 900);
+        const w = this.add.image(pos.x + 40, GROUND_Y - 80, 'fx_wave').setDepth(8).setScale(0.4).setTint(def.color);
+        this.tweens.add({ targets: w, x: VIEW_W + 120, duration: 520, ease: 'Quad.easeIn', onComplete: () => w.destroy() });
+        break;
+      }
+      case 'guard':
+        this.floatText(pos.x, GROUND_Y - pos.h - 20, name, '#ffe27a', 18, 900);
+        img.setTint(0xfff0b0);
+        break;
     }
   }
 
@@ -534,12 +583,12 @@ export class BattleScene extends Phaser.Scene {
     const breathe = this.c.phase === 'fight' && !this.heroBusy ? Math.sin(this.time.now / 300) * 0.012 : 0;
     this.hero.setScale(this.heroScale * (1 - breathe * 0.5), this.heroScale * (1 + breathe));
 
-    // companions follow the hero: Brom bobs while walking, Pip floats
+    // companions follow the hero: walkers bob while walking, flyers float
     this.syncCompanions();
     for (const [id, img] of this.comps) {
-      const pos = BattleScene.COMP_POS[id];
-      if (id === 'pip') img.y = pos.y + Math.sin(this.time.now / 420) * 8;
-      else img.y = pos.y - (walking ? Math.abs(Math.sin(this.walkTimer * Math.PI / 0.26)) * 5 : 0);
+      const pos = this.compPos(id);
+      if (pos.flies) img.y = pos.y + Math.sin(this.time.now / 420 + pos.x) * 8;
+      else img.y = pos.y - (walking ? Math.abs(Math.sin(((this.walkTimer + pos.x / 300) * Math.PI) / 0.26)) * 5 : 0);
     }
     this.aegis.setVisible(this.c.shield > 0 && this.c.phase !== 'dead');
     if (this.c.shield > 0) this.aegis.setAlpha(0.6 + Math.sin(this.time.now / 200) * 0.2);

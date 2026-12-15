@@ -42,7 +42,7 @@ export const B = {
   boss: { hpMult: 18, atkMult: 2.2, xpMult: 15, dustMult: 20, timer: 30, grindKills: 10, drops: 2 },
 
   world: {
-    heroX: 170, // the hero stays at this screen x; walking scrolls the world instead
+    heroX: 210, // the hero stays at this screen x; walking scrolls the world instead
     heroFront: 55, // px from heroX to the hero's front, where sword hits land
     reachFactor: 0.8, // enemy centre = hero front + half its width × this (1 = edges just touch)
     bossReachFactor: 1.05, // big bosses stand a little apart so they don't cover the hero

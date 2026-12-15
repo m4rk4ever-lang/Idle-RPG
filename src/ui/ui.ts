@@ -10,7 +10,7 @@ import { fmt, formatDuration } from '../game/time';
 import { MOON_DAYS, claimMoon, isBlueMoonNext, moonReady, todayIndex } from '../game/moon';
 import { play } from '../game/sfx';
 import { openSettings } from './start';
-import { COMPANIONS, CompanionDef } from '../data/companions';
+import { COMPANIONS, COMPANIONS_PLANNED, CompanionDef, CompanionSkill } from '../data/companions';
 
 type Tab = 'hero' | 'gear' | 'party' | 'dreams';
 type GearCat = 'weapon' | 'armour' | 'charm' | 'material';
@@ -363,16 +363,16 @@ export class Ui {
       }
       const c = m.s.companions[d.id];
       const inP = m.inParty(d.id);
-      const extra =
-        d.id === 'pip'
-          ? `Soft Glow heals ${pct(m.inParty('pip') ? m.pipHeal() : 0).replace('.0', '')} max HP`
-          : `Paw Swipe deals ${pct(m.inParty('brom') ? m.bromAtk() : 0).replace('.0', '')} of your attack`;
+      const power = (k: CompanionSkill) => {
+        const p = pct(m.skillPower(d.id, k)).replace('.0', '');
+        return k.effect === 'heal' ? ` · heals ${p} max HP` : k.effect === 'strike' || k.effect === 'strikeAll' ? ` · ${p} of your attack` : '';
+      };
       return `<div class="card companion ${inP ? 'in' : ''}">${portrait}
         <div class="grow"><b>${d.name}, ${d.title}</b> <span class="pill">${d.role}</span> <span class="pill">Lv ${c.level}</span>
           <div class="bar xp small-bar"><div style="width:${c.level >= m.s.level ? 100 : Math.min(100, (c.xp / m.xpToNext(c.level)) * 100)}%"></div></div>
-          <ul class="comp-skills">${d.skills.map((k) => `<li><b>${k.name}</b> · ${k.desc} <span class="muted">(${k.cd}s)</span></li>`).join('')}
+          <ul class="comp-skills">${d.skills.map((k) => `<li><b>${k.name}</b> · ${k.desc} <span class="muted">(every ${k.cd}s${power(k)})</span></li>`).join('')}
           <li class="bonus">★ ${d.bonus}</li></ul>
-          <small class="muted">${inP ? extra + ' · earns XP with you' : 'On the bench: no XP, does not fight'}${c.level >= m.s.level ? ' · level capped at your hero level' : ''}</small>
+          <small class="muted">${inP ? 'In the party: fights and earns XP with you' : 'On the bench: no XP, does not fight'}${c.level >= m.s.level ? ' · level capped at your hero level' : ''}</small>
         </div>
         <button class="btn small ${inP ? 'ghost' : ''}" data-act="party" data-id="${d.id}" ${!inP && used >= slots ? 'disabled' : ''}>${inP ? 'Bench' : 'Join'}</button></div>`;
     };
@@ -385,7 +385,7 @@ export class Ui {
         <small class="muted">Your hero plus up to 3 companions. Healed nightmares join you; each one opens a party slot. Companions fight on their own and grow with you.</small>
       </section>
       ${COMPANIONS.map(card).join('')}
-      <p class="muted hint">12 more companions arrive with the next acts. Gear for companions comes with the Forge.</p>`;
+      <p class="muted hint">${COMPANIONS_PLANNED - COMPANIONS.length} more companions arrive with the next acts. Party slots open with Pip, Brom and Moira; whoever is on the bench will later go gathering. Gear for companions comes with the Forge.</p>`;
   }
 
   private dreamsTab(): string {
