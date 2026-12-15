@@ -1,5 +1,6 @@
 // Balance simulation: plays the offline model for a fresh save and prints milestones.
-// Run: npx tsx tools/sim.ts [hours]   (assumes the player equips the best gear every 10 minutes)
+// Run: npx tsx tools/sim.ts [hours]
+// Assumes a check-in every 10 minutes: equip the best gear, challenge the boss when ready, travel on.
 import { SLOTS } from '../src/data/balance';
 import { GameModel, emptyReport } from '../src/game/model';
 import { itemPower } from '../src/game/items';
@@ -41,14 +42,19 @@ while (t < hours * 3600) {
   while (k-- > 0) {
     const z = m.zone;
     m.onKill(z.monsters[Math.floor(Math.random() * z.monsters.length)], report);
-    if (m.shouldFightBoss()) {
-      if (bossWinnable(m)) m.onBossWin(report);
-      else m.onBossFail(report);
+    const kind = m.nextBoss();
+    if (kind) {
+      if (bossWinnable(m)) m.onBossWin(kind, report);
+      else m.onBossFail(kind, report);
       break;
     }
   }
   t += step;
-  if (t % 600 === 0) equipBest();
+  if (t % 600 === 0) {
+    equipBest();
+    if (m.newDreamWaiting) m.goToFrontier();
+    if (m.bossReady && bossWinnable(m)) m.challengeBoss();
+  }
   if (m.s.zoneIndex !== lastZone || m.s.depth !== lastDepth) {
     milestones.push(`${fmtT(t)}  lv ${m.s.level}  ${ZONES[m.s.zoneIndex].name}${m.s.depth ? ' +' + m.s.depth : ''}`);
     lastZone = m.s.zoneIndex;

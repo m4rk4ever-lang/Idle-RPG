@@ -8,9 +8,11 @@ export interface SaveState {
   dust: number;
   zoneIndex: number; // where the party is now
   maxZone: number; // frontier: highest unlocked zone
-  depth: number; // "Deeper Dream" count in the last zone
+  depth: number; // chosen "Deeper Dream" in the last zone
+  maxDepth: number; // deepest Deeper Dream unlocked
   kills: number; // kills towards the frontier boss
-  autoAdvance: boolean;
+  grindBoss: boolean; // player chose to farm the (already beaten) boss of the current dream
+  grindKills: number; // kills since the last grind boss
   look: 'm' | 'f'; // hero appearance
   pendingBoss: boolean;
   items: Item[];
@@ -31,8 +33,10 @@ export function defaultState(): SaveState {
     zoneIndex: 0,
     maxZone: 0,
     depth: 0,
+    maxDepth: 0,
     kills: 0,
-    autoAdvance: true,
+    grindBoss: false,
+    grindKills: 0,
     look: 'm',
     pendingBoss: false,
     items: [],
@@ -50,7 +54,10 @@ export function loadState(): SaveState {
     if (!raw) return defaultState();
     const parsed = JSON.parse(raw);
     if (parsed?.v !== 1) return defaultState();
-    return { ...defaultState(), ...parsed };
+    const { autoAdvance: _old, ...rest } = parsed; // bosses are always manual now
+    const s = { ...defaultState(), ...rest };
+    s.maxDepth = Math.max(s.maxDepth, s.depth);
+    return s;
   } catch {
     return defaultState();
   }

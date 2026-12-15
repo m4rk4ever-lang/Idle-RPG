@@ -39,7 +39,7 @@ export const B = {
     dustGrowth: 1.13,
   },
 
-  boss: { hpMult: 18, atkMult: 2.2, xpMult: 15, dustMult: 20, timer: 30, retryKills: 10, drops: 2 },
+  boss: { hpMult: 18, atkMult: 2.2, xpMult: 15, dustMult: 20, timer: 30, grindKills: 10, drops: 2 },
 
   world: {
     heroX: 170, // the hero stays at this screen x; walking scrolls the world instead

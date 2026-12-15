@@ -78,10 +78,12 @@ export function simulateOffline(m: GameModel, start: number, end: number): Offli
     while (kills-- > 0) {
       const def = zone.monsters[Math.floor(Math.random() * zone.monsters.length)];
       m.onKill(def, report);
-      if (m.shouldFightBoss()) {
-        if (bossWinnable(m)) m.onBossWin(report);
-        else m.onBossFail(report);
-        break; // zone may have changed: recompute the rate next chunk
+      // only bosses the player asked for: a challenge tapped before leaving, or grinding
+      const kind = m.nextBoss();
+      if (kind) {
+        if (bossWinnable(m)) m.onBossWin(kind, report);
+        else m.onBossFail(kind, report);
+        break; // monster level may have changed: recompute the rate next chunk
       }
     }
   }

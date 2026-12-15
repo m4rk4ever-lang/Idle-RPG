@@ -87,10 +87,10 @@ Held + party vechten automatisch in de huidige zone
         ↓
 Kills → XP, Dromenstof (geld), materialen, soms gear
         ↓
-Na X kills → zone-boss beschikbaar → automatische poging
+Na X kills → zone-boss klaar → speler tikt zelf op "Challenge" (nooit automatisch)
         ↓
-  Gewonnen → volgende zone ontgrendeld (auto-door)
-  Verloren → terug naar farmen tot je sterker bent
+  Gewonnen → volgende zone ontgrendeld; speler reist er zelf heen (world selector / Deeper Dream −/+)
+  Verloren → kills blijven staan, opnieuw proberen wanneer je wilt
         ↓
 Jij (de speler) beslist: gear, skills, party, smeden, raids
 ```
@@ -186,7 +186,8 @@ Jij (de speler) beslist: gear, skills, party, smeden, raids
 
 ## 6. Bosses: twee soorten
 
-1. **Zone-bosses en akte-bosses** (poort): zie hierboven. Ze worden automatisch geprobeerd, ook offline.
+1. **Zone-bosses en akte-bosses** (poort): zie hierboven. **Altijd een handmatige actie**: offline wordt er nooit vanzelf een boss gevochten (alleen een uitdaging die je vlak voor het weggaan hebt aangetikt). Reizen naar een nieuwe wereld of Deeper Dream is ook altijd een eigen keuze.
+   - **Boss grinden** (opt-in schakelaar, alleen voor een al verslagen boss): de boss komt elke 10 kills terug, ook offline, voor extra buit. Brengt je nooit verder.
 2. **Nightmare Raids** (vastgelegd):
    - Ontgrendeld na akte 1.
    - **De hele party gaat mee**, en het farmen in de hoofdzone stopt zolang de raid duurt. Bankleden kunnen intussen verzamelen.

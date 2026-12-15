@@ -40,6 +40,14 @@ export class Ui {
     panel.addEventListener('pointerdown', () => (this.pointerDown = true));
     window.addEventListener('pointerup', () => setTimeout(() => (this.pointerDown = false), 50));
     panel.addEventListener('click', (ev) => this.onClick(ev));
+    $('#hud-action').addEventListener('click', (ev) => {
+      const act = (ev.currentTarget as HTMLElement).dataset.act;
+      if (act === 'boss') m.challengeBoss();
+      else if (act === 'frontier') m.goToFrontier();
+      this.hud();
+      this.dirty = true;
+      this.render(true);
+    });
     m.on('changed', () => (this.dirty = true));
     setInterval(() => this.hud(), 150);
     setInterval(() => this.render(), 400);
@@ -59,11 +67,23 @@ export class Ui {
     const depth = s.zoneIndex === LAST_ZONE && s.depth > 0 ? ` · Deeper Dream +${s.depth}` : '';
     $('#hud-zone').textContent = `${zone.name}${depth}`;
     let status: string;
-    if (this.c.bossFight) status = `⚔️ Boss fight · ${Math.ceil(this.c.bossTimeLeft)}s`;
-    else if (!this.m.atFrontier) status = 'Farming a cleared dream';
-    else if (s.kills >= this.m.bossKillsNeeded) status = s.autoAdvance ? 'Boss incoming…' : 'Boss ready: challenge it in Dreams';
-    else status = `Boss in ${this.m.bossKillsNeeded - s.kills} kills`;
+    let action: 'boss' | 'frontier' | null = null;
+    if (this.c.bossFight) status = `⚔️ ${this.c.bossKind === 'grind' ? 'Boss grind' : 'Boss fight'} · ${Math.ceil(this.c.bossTimeLeft)}s`;
+    else if (s.pendingBoss) status = 'Boss on its way…';
+    else if (this.m.atFrontier && this.m.bossReady) {
+      status = 'Boss ready';
+      action = 'boss';
+    } else if (this.m.atFrontier) status = `Boss in ${this.m.bossKillsNeeded - s.kills} kills`;
+    else if (this.m.newDreamWaiting) {
+      status = s.grindBoss ? 'Grinding the boss' : 'New dream open';
+      action = 'frontier';
+    } else status = 'Farming a cleared dream';
     $('#hud-status').textContent = status;
+    const btn = $<HTMLButtonElement>('#hud-action');
+    const label = action === 'boss' ? 'Challenge!' : action === 'frontier' ? 'Travel →' : '';
+    btn.hidden = !action;
+    if (btn.textContent !== label) btn.textContent = label;
+    btn.dataset.act = action ?? '';
     const prog = this.m.atFrontier ? Math.min(1, s.kills / this.m.bossKillsNeeded) : 1;
     $('#hud-boss').style.width = `${prog * 100}%`;
     const sp = this.m.skillPoints;
@@ -208,15 +228,35 @@ export class Ui {
     const cards = ZONES.map((z, i) => {
       const locked = i > s.maxZone;
       const here = i === s.zoneIndex;
-      const cleared = i < s.maxZone || (i === LAST_ZONE && s.depth > 0);
-      const lvl = monsterLevel(i, i === LAST_ZONE ? s.depth : 0);
-      const status = locked ? '🔒 Defeat the previous boss' : here ? 'You are here' : cleared ? '✓ Cleared' : '';
+      const isLast = i === LAST_ZONE;
+      const cleared = i < s.maxZone || (isLast && s.maxDepth > 0);
+      const lvl = monsterLevel(i, isLast && here ? s.depth : 0);
+      const status = locked ? '🔒 Defeat the previous boss' : here ? 'You are here' : cleared ? '✓ Cleared' : 'New!';
+      const depthPicker =
+        isLast && here && s.maxDepth > 0
+          ? `<div class="row between depth"><span><b>Deeper Dream</b><small>${s.depth ? `+${s.depth}` : 'surface'} of +${s.maxDepth} unlocked</small></span>
+             <span class="row gap"><button class="btn small ghost" data-act="depth" data-d="${s.depth - 1}" ${s.depth <= 0 ? 'disabled' : ''}>−</button>
+             <button class="btn small ghost" data-act="depth" data-d="${s.depth + 1}" ${s.depth >= s.maxDepth ? 'disabled' : ''}>+</button></span></div>`
+          : '';
       return `<div class="card zone ${locked ? 'locked' : ''} ${here ? 'here' : ''}">
         <div class="grow"><b>${z.name}</b><small>Act ${z.act} · ${z.actName} · monster level ${lvl}</small>
-        <small class="muted">Boss: ${z.boss.name} ${status ? '· ' + status : ''}</small></div>
+        <small class="muted">Boss: ${z.boss.name} ${status ? '· ' + status : ''}</small>${depthPicker}</div>
         ${!locked && !here ? `<button class="btn small" data-act="travel" data-zone="${i}">Travel</button>` : ''}</div>`;
     }).join('');
-    const ready = m.atFrontier && s.kills >= m.bossKillsNeeded;
+
+    const boss = m.zone.boss;
+    let bossCard: string;
+    if (m.atFrontier) {
+      const left = Math.max(0, m.bossKillsNeeded - s.kills);
+      bossCard = `<b>${boss.name}</b>
+        <small>${left ? `Defeat ${left} more monsters here, then challenge the boss when you feel ready.` : 'Ready when you are. Win to open the next dream.'}</small>
+        ${s.pendingBoss ? '<p class="muted">The boss appears after the current fight.</p>' : `<button class="btn wide" data-act="boss" ${left ? 'disabled' : ''}>Challenge the boss</button>`}`;
+    } else {
+      bossCard = `<b>${boss.name} · ✓ beaten</b>
+        <small>${m.newDreamWaiting ? 'A newer dream is open: travel there when you like.' : ''}</small>
+        <label class="row between toggle"><span><b>Grind this boss</b><small>It comes back every ${B.boss.grindKills} kills, also while you are away, for extra loot. Never moves you on.</small></span>
+          <input type="checkbox" data-act="grind" ${s.grindBoss ? 'checked' : ''}></label>`;
+    }
     const debug = this.hooks.debug
       ? `<h3 class="section-title">Test tools <small>(prototype only)</small></h3><div class="row gap wrap">
         <button class="btn small ghost" data-act="dbg-away" data-sec="3600">Away 1h</button>
@@ -225,15 +265,10 @@ export class Ui {
         <button class="btn small ghost" data-act="dbg-reset">Reset save</button></div>`
       : '';
     return `
-      <section class="card">
-        <label class="row between toggle"><span><b>Auto-advance</b><small>Fight the boss automatically and move on when it falls.</small></span>
-          <input type="checkbox" data-act="auto" ${s.autoAdvance ? 'checked' : ''}></label>
-        ${!s.autoAdvance && ready && !s.pendingBoss ? '<button class="btn wide" data-act="boss">Challenge the boss</button>' : ''}
-        ${s.pendingBoss ? '<p class="muted">The boss will appear after the current fight.</p>' : ''}
-      </section>
-      <h3 class="section-title">Act 1 · The Child's Dream</h3>
+      <section class="card boss-card">${bossCard}</section>
+      <h3 class="section-title">Choose your dream · Act 1 · The Child's Dream</h3>
       ${cards}
-      <p class="muted hint">More dreams arrive in the next build. After Peppermint Woods, every boss win takes you a <b>Deeper Dream</b>: stronger monsters, better loot.</p>
+      <p class="muted hint">More dreams arrive in the next build. Each boss win in Peppermint Woods opens a <b>Deeper Dream</b>: stronger monsters, better loot. You choose when to go deeper.</p>
       ${debug}`;
   }
 
@@ -269,8 +304,11 @@ export class Ui {
       case 'travel':
         m.travel(Number(el.dataset.zone));
         break;
-      case 'auto':
-        m.setAutoAdvance((el as HTMLInputElement).checked);
+      case 'grind':
+        m.setGrindBoss((el as HTMLInputElement).checked);
+        break;
+      case 'depth':
+        m.setDepth(Number(el.dataset.d));
         break;
       case 'boss':
         m.challengeBoss();

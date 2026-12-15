@@ -20,6 +20,8 @@ export interface ActiveSkill {
   mult: number;
 }
 
+export type BossKind = 'progress' | 'grind';
+
 /** Collects what happened while the player was away (also used for boss rewards etc.). */
 export interface Report {
   kills: number;
@@ -61,8 +63,14 @@ export class GameModel extends Emitter {
     return ZONES[this.s.zoneIndex];
   }
 
+  /** In the newest unlocked dream (and, in the last zone, the deepest unlocked Deeper Dream). */
   get atFrontier(): boolean {
-    return this.s.zoneIndex === this.s.maxZone;
+    return this.s.zoneIndex === this.s.maxZone && (this.s.zoneIndex < LAST_ZONE || this.s.depth === this.s.maxDepth);
+  }
+
+  /** A newer dream is open that the player has not travelled to. */
+  get newDreamWaiting(): boolean {
+    return this.s.zoneIndex < this.s.maxZone || (this.s.zoneIndex === LAST_ZONE && this.s.depth < this.s.maxDepth);
   }
 
   get monsterLevel(): number {
@@ -183,7 +191,8 @@ export class GameModel extends Emitter {
   onKill(def: MonsterDef, report?: Report): Item | null {
     const m = this.monster(def, false);
     this.s.totals.kills++;
-    if (this.atFrontier) this.s.kills++;
+    if (this.atFrontier) this.s.kills = Math.min(this.bossKillsNeeded, this.s.kills + 1);
+    if (this.s.grindBoss) this.s.grindKills++;
     this.gainXp(m.xp, report);
     this.addDust(m.dust, report);
     if (report) report.kills++;
@@ -195,11 +204,27 @@ export class GameModel extends Emitter {
     return null;
   }
 
-  shouldFightBoss(): boolean {
-    return this.atFrontier && this.s.kills >= this.bossKillsNeeded && (this.s.autoAdvance || this.s.pendingBoss);
+  /** Ready for the boss that opens the next dream: the player still has to challenge it. */
+  get bossReady(): boolean {
+    return this.atFrontier && this.s.kills >= this.bossKillsNeeded;
   }
 
-  onBossWin(report?: Report): void {
+  /** The boss of this dream has been beaten before, so it may be farmed. */
+  get canGrindBoss(): boolean {
+    return !this.atFrontier;
+  }
+
+  /**
+   * Which boss fight comes next, if any. Bosses only ever appear because the player asked:
+   * a challenge they tapped ('progress'), or grinding they switched on ('grind').
+   */
+  nextBoss(): BossKind | null {
+    if (this.s.pendingBoss && this.bossReady) return 'progress';
+    if (this.s.grindBoss && this.canGrindBoss && this.s.grindKills >= B.boss.grindKills) return 'grind';
+    return null;
+  }
+
+  onBossWin(kind: BossKind, report?: Report): void {
     const boss = this.zone.boss;
     const m = this.monster(boss, true);
     this.gainXp(m.xp, report);
@@ -207,20 +232,28 @@ export class GameModel extends Emitter {
     for (let i = 0; i < B.boss.drops; i++) this.addItem(makeItem(this.monsterLevel, this.s.zoneIndex, true), report);
     this.s.totals.bosses++;
     if (report) report.bossesWon.push(boss.name);
+    if (kind === 'grind') {
+      this.s.grindKills = 0;
+      this.emit('changed');
+      return;
+    }
     this.s.kills = 0;
     this.s.pendingBoss = false;
     if (this.s.zoneIndex < LAST_ZONE) {
+      // the next dream opens, but the player travels there themselves
       this.s.maxZone = Math.max(this.s.maxZone, this.s.zoneIndex + 1);
-      if (this.s.autoAdvance) this.s.zoneIndex = this.s.maxZone;
+      this.emit('zoneUnlocked', { name: ZONES[this.s.maxZone].name, depth: 0 });
     } else {
-      this.s.depth++;
+      // a deeper dream opens; the player chooses when to go down
+      this.s.maxDepth = Math.max(this.s.maxDepth, this.s.depth + 1);
+      this.emit('zoneUnlocked', { name: ZONES[LAST_ZONE].name, depth: this.s.maxDepth });
     }
-    this.emit('zoneChanged');
     this.emit('changed');
   }
 
-  onBossFail(report?: Report): void {
-    this.s.kills = Math.max(0, this.bossKillsNeeded - B.boss.retryKills);
+  onBossFail(kind: BossKind, report?: Report): void {
+    // a failed challenge keeps the kills: the player may try again whenever they like
+    if (kind === 'grind') this.s.grindKills = 0;
     this.s.pendingBoss = false;
     if (report) report.bossFails++;
     this.emit('changed');
@@ -232,17 +265,37 @@ export class GameModel extends Emitter {
     if (zoneIndex < 0 || zoneIndex > this.s.maxZone || zoneIndex === this.s.zoneIndex) return;
     this.s.zoneIndex = zoneIndex;
     this.s.pendingBoss = false;
+    this.s.grindKills = 0;
     this.emit('zoneChanged');
     this.emit('changed');
   }
 
-  setAutoAdvance(on: boolean): void {
-    this.s.autoAdvance = on;
+  /** Pick a Deeper Dream in the last zone (0 = the dream itself). */
+  setDepth(depth: number): void {
+    if (this.s.zoneIndex !== LAST_ZONE) return;
+    const d = Math.max(0, Math.min(this.s.maxDepth, depth));
+    if (d === this.s.depth) return;
+    this.s.depth = d;
+    this.s.pendingBoss = false;
+    this.s.grindKills = 0;
+    this.emit('zoneChanged');
+    this.emit('changed');
+  }
+
+  /** Go to the newest dream: the next zone, or the deepest unlocked Deeper Dream. */
+  goToFrontier(): void {
+    if (this.s.zoneIndex !== this.s.maxZone) this.travel(this.s.maxZone);
+    if (this.s.zoneIndex === LAST_ZONE) this.setDepth(this.s.maxDepth);
+  }
+
+  setGrindBoss(on: boolean): void {
+    this.s.grindBoss = on;
+    this.s.grindKills = 0;
     this.emit('changed');
   }
 
   challengeBoss(): void {
-    if (this.atFrontier && this.s.kills >= this.bossKillsNeeded) {
+    if (this.bossReady) {
       this.s.pendingBoss = true;
       this.emit('changed');
     }

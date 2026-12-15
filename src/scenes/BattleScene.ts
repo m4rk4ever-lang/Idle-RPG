@@ -86,6 +86,10 @@ export class BattleScene extends Phaser.Scene {
     c.on('bossStart', (def: MonsterDef) => this.banner(`BOSS: ${def.name}`, '#ff8fb8'));
     c.on('bossWin', () => this.banner('BOSS DEFEATED!', '#ffe27a'));
     c.on('bossFail', () => this.banner('The boss was too strong…', '#c9c2e6'));
+    // after the "boss defeated" banner: the new dream is open, the player decides when to go
+    this.m.on('zoneUnlocked', (u: { name: string; depth: number }) =>
+      this.time.delayedCall(1700, () => this.banner(`${u.depth ? `Deeper Dream +${u.depth}` : u.name} unlocked!\nTap Travel when you're ready`, '#ffe27a')),
+    );
     this.m.on('levelUp', (lvl: number) => this.levelUp(lvl));
     this.m.on('loot', (it: { rarity: string }) => this.lootPop(it.rarity));
     this.m.on('lookChanged', () => this.hero.setTexture(this.heroKey(), HERO_FRAMES.idle));

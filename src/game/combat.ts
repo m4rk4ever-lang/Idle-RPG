@@ -1,7 +1,7 @@
 import { B } from '../data/balance';
 import { MonsterDef } from '../data/zones';
 import { Emitter } from './emitter';
-import { GameModel } from './model';
+import { BossKind, GameModel } from './model';
 
 export interface Enemy {
   uid: number;
@@ -31,6 +31,7 @@ export class Combat extends Emitter {
   heroAtkTimer = 0;
   skillTimers: Record<string, number> = {};
   bossFight = false;
+  bossKind: BossKind = 'progress';
   bossTimeLeft = 0;
   time = 0;
   /** True while the hero walks: between fights, and while closing in on the next enemy. */
@@ -209,7 +210,9 @@ export class Combat extends Emitter {
     const zone = this.m.zone;
     this.phase = 'fight';
     this.heroAtkTimer = 0.2;
-    if (this.m.shouldFightBoss()) {
+    const kind = this.m.nextBoss();
+    if (kind) {
+      this.bossKind = kind;
       const m = this.m.monster(zone.boss, true);
       this.bossFight = true;
       this.bossTimeLeft = B.boss.timer;
@@ -271,10 +274,10 @@ export class Combat extends Emitter {
   private endBoss(won: boolean): void {
     this.bossFight = false;
     if (won) {
-      this.m.onBossWin();
+      this.m.onBossWin(this.bossKind);
       this.emit('bossWin');
     } else {
-      this.m.onBossFail();
+      this.m.onBossFail(this.bossKind);
       this.emit('bossFail');
       if (this.enemies.length) this.emit('clear');
       this.enemies = [];
@@ -293,7 +296,7 @@ export class Combat extends Emitter {
     this.enemies = [];
     if (wasBoss) {
       this.bossFight = false;
-      this.m.onBossFail();
+      this.m.onBossFail(this.bossKind);
       this.emit('bossFail');
     }
   }
