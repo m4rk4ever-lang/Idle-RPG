@@ -1,7 +1,7 @@
 import { B, FUSION_COUNT, FUSION_MAX, RARITY_ORDER, SlotId } from '../data/balance';
 import { DREAMKNIGHT_PASSIVES, DREAMKNIGHT_SKILLS, ActiveSkillDef } from '../data/skills';
 import { COMPANIONS, COMPANION_TUNING as CT, companionDef } from '../data/companions';
-import { LAST_ZONE, MonsterDef, ZONES, ZoneDef, monsterLevel, monsterStats } from '../data/zones';
+import { LAST_ZONE, MonsterDef, STAGES, ZONES, ZoneDef, blockBossStage, eliteChance, isBossStage, monsterLevel, monsterStats, stageGroup } from '../data/zones';
 import { Emitter } from './emitter';
 import { Item, collectKey, itemStats, makeItem, nextRarity, overflowDust, upgradeCost, newId, qty, stackKey } from './items';
 import { SaveState, writeState } from './save';
@@ -59,7 +59,7 @@ export class GameModel extends Emitter {
     for (const it of this.s.items) this.collect(it); // older saves had no collection yet
     // companions rescued by bosses that were beaten before companions existed
     ZONES.forEach((z, i) => {
-      if (z.rescues && (i < this.s.maxZone || (i === LAST_ZONE && this.s.maxDepth > 0))) this.joinCompanion(z.rescues, true);
+      if (z.rescues && (i < this.s.maxZone || this.best(i) > STAGES)) this.joinCompanion(z.rescues, true);
     });
     this.recalc();
   }
@@ -70,26 +70,69 @@ export class GameModel extends Emitter {
     return ZONES[this.s.zoneIndex];
   }
 
-  /** In the newest unlocked dream (and, in the last zone, the deepest unlocked Deeper Dream). */
+  /** Highest unlocked stage of a dream (0 = not open). */
+  best(zoneIndex = this.s.zoneIndex): number {
+    return zoneIndex > this.s.maxZone ? 0 : Math.max(1, this.s.stageBest[zoneIndex] ?? 1);
+  }
+
+  /** On the highest unlocked stage of the newest dream: kills here push the story on. */
   get atFrontier(): boolean {
-    return this.s.zoneIndex === this.s.maxZone && (this.s.zoneIndex < LAST_ZONE || this.s.depth === this.s.maxDepth);
+    return this.s.zoneIndex === this.s.maxZone && this.s.stage === this.best();
   }
 
   /** A newer dream is open that the player has not travelled to. */
   get newDreamWaiting(): boolean {
-    return this.s.zoneIndex < this.s.maxZone || (this.s.zoneIndex === LAST_ZONE && this.s.depth < this.s.maxDepth);
+    return this.s.zoneIndex < this.s.maxZone;
   }
 
   get monsterLevel(): number {
-    return monsterLevel(this.s.zoneIndex, this.s.depth);
+    return monsterLevel(this.s.zoneIndex, this.s.stage);
   }
 
-  get bossKillsNeeded(): number {
-    return this.zone.killsForBoss;
+  /** Kills needed to clear the current stage (or, on a boss stage, before the boss shows up). */
+  get stageKillsNeeded(): number {
+    return this.zone.stageKills;
   }
 
-  monster(def: MonsterDef, boss: boolean) {
-    return monsterStats(this.monsterLevel, def, boss);
+  get onBossStage(): boolean {
+    return isBossStage(this.s.stage);
+  }
+
+  /** Kill progress counts on the highest unlocked stage of any dream. */
+  get onTopStage(): boolean {
+    return this.s.stage === this.best();
+  }
+
+  group(): [number, number] {
+    return stageGroup(this.zone, this.s.stage);
+  }
+
+  eliteChance(): number {
+    return eliteChance(this.s.stage);
+  }
+
+  monster(def: MonsterDef, boss: boolean, elite = false) {
+    return monsterStats(this.monsterLevel, def, boss, elite);
+  }
+
+  /** One number for "how strong is the hero", used to decide when to climb past a wall. */
+  power(): number {
+    return this.stats.atk * this.stats.maxHp;
+  }
+
+  private canClimbTo(stage: number): boolean {
+    if (!this.s.wall || stage < this.s.wall) return true;
+    return this.power() >= this.s.wallPower * B.stage.wallRetryPower;
+  }
+
+  /** The hero was knocked out on a normal stage: with auto on, drop back and farm one lower. */
+  onHeroDeath(): void {
+    if (!this.s.autoStage || this.s.stage <= 1 || this.s.pendingBoss) return;
+    this.s.wall = this.s.stage;
+    this.s.wallPower = this.power();
+    this.s.stage--;
+    this.emit('stageChanged', { stage: this.s.stage, why: 'wall' });
+    this.emit('changed');
   }
 
   xpToNext(level = this.s.level): number {
@@ -323,15 +366,16 @@ export class GameModel extends Emitter {
   }
 
   /** A normal monster died. Returns the dropped item, if any. */
-  onKill(def: MonsterDef, report?: Report): Item | null {
-    const m = this.monster(def, false);
+  onKill(def: MonsterDef, report?: Report, elite = false): Item | null {
+    const m = this.monster(def, false, elite);
     this.s.totals.kills++;
-    if (this.atFrontier) this.s.kills = Math.min(this.bossKillsNeeded, this.s.kills + 1);
     if (this.s.grindBoss) this.s.grindKills++;
     this.gainXp(m.xp * this.rewardMult, report);
     this.addDust(m.dust * this.rewardMult, report);
     if (report) report.kills++;
-    if (Math.random() < B.gear.dropChance) {
+    this.stageProgress();
+    const chance = B.gear.dropChance * (elite ? B.stage.elite.drop : 1);
+    if (Math.random() < chance) {
       const it = makeItem(this.monsterLevel, this.s.zoneIndex, false);
       this.addItem(it, report);
       return it;
@@ -339,14 +383,33 @@ export class GameModel extends Emitter {
     return null;
   }
 
-  /** Ready for the boss that opens the next dream: the player still has to challenge it. */
-  get bossReady(): boolean {
-    return this.atFrontier && this.s.kills >= this.bossKillsNeeded;
+  /** Kills on the top stage clear it; with auto on the hero walks on (and back up after a wall). */
+  private stageProgress(): void {
+    const s = this.s;
+    if (this.onTopStage) {
+      s.stageKills = Math.min(this.stageKillsNeeded, s.stageKills + 1);
+      if (!this.onBossStage && s.stageKills >= this.stageKillsNeeded) {
+        s.stageBest[s.zoneIndex] = s.stage + 1;
+        s.stageKills = 0;
+        this.emit('stageCleared', s.stage);
+      }
+    }
+    if (s.autoStage && s.stage < this.best() && this.canClimbTo(s.stage + 1)) {
+      s.stage++;
+      if (s.wall && s.stage >= s.wall) s.wall = 0;
+      this.emit('stageChanged', { stage: s.stage, why: 'auto' });
+      this.emit('changed');
+    }
   }
 
-  /** The boss of this dream has been beaten before, so it may be farmed. */
+  /** Ready for the boss that closes this block of stages: the player still has to challenge it. */
+  get bossReady(): boolean {
+    return this.onTopStage && this.onBossStage && !this.canGrindBoss && this.s.stageKills >= this.stageKillsNeeded;
+  }
+
+  /** The boss of this block of stages has been beaten before, so it may be farmed. */
   get canGrindBoss(): boolean {
-    return !this.atFrontier;
+    return this.best() > blockBossStage(this.s.stage) || this.s.zoneIndex < this.s.maxZone;
   }
 
   /**
@@ -372,17 +435,23 @@ export class GameModel extends Emitter {
       this.emit('changed');
       return;
     }
-    this.s.kills = 0;
+    this.s.stageKills = 0;
     this.s.pendingBoss = false;
-    if (this.zone.rescues) this.joinCompanion(this.zone.rescues);
-    if (this.s.zoneIndex < LAST_ZONE) {
+    const first = this.s.stage === STAGES;
+    if (first && this.zone.rescues) this.joinCompanion(this.zone.rescues);
+    if (first && this.s.zoneIndex < LAST_ZONE) {
       // the next dream opens, but the player travels there themselves
       this.s.maxZone = Math.max(this.s.maxZone, this.s.zoneIndex + 1);
-      this.emit('zoneUnlocked', { name: ZONES[this.s.maxZone].name, depth: 0 });
+      this.s.stageBest[this.s.maxZone] = Math.max(1, this.s.stageBest[this.s.maxZone] ?? 1);
+      this.emit('zoneUnlocked', { name: ZONES[this.s.maxZone].name, stage: 0 });
     } else {
-      // a deeper dream opens; the player chooses when to go down
-      this.s.maxDepth = Math.max(this.s.maxDepth, this.s.depth + 1);
-      this.emit('zoneUnlocked', { name: ZONES[LAST_ZONE].name, depth: this.s.maxDepth });
+      // the last dream goes on: ten more stages open up
+      this.s.stageBest[this.s.zoneIndex] = this.s.stage + 1;
+      this.emit('zoneUnlocked', { name: this.zone.name, stage: this.s.stage + 1 });
+      if (this.s.autoStage) {
+        this.s.stage++;
+        this.emit('stageChanged', { stage: this.s.stage, why: 'auto' });
+      }
     }
     this.emit('changed');
   }
@@ -397,31 +466,42 @@ export class GameModel extends Emitter {
 
   // ---------- player actions ----------
 
+  /** Travel to a dream; you arrive on its highest unlocked stage. */
   travel(zoneIndex: number): void {
     if (zoneIndex < 0 || zoneIndex > this.s.maxZone || zoneIndex === this.s.zoneIndex) return;
     this.s.zoneIndex = zoneIndex;
+    this.s.stage = this.best(zoneIndex);
+    this.s.stageKills = 0;
+    this.s.wall = 0;
     this.s.pendingBoss = false;
     this.s.grindKills = 0;
     this.emit('zoneChanged');
     this.emit('changed');
   }
 
-  /** Pick a Deeper Dream in the last zone (0 = the dream itself). */
-  setDepth(depth: number): void {
-    if (this.s.zoneIndex !== LAST_ZONE) return;
-    const d = Math.max(0, Math.min(this.s.maxDepth, depth));
-    if (d === this.s.depth) return;
-    this.s.depth = d;
+  /** Pick a stage yourself. Going down to farm switches auto-advance off, or it would climb back. */
+  setStage(stage: number): void {
+    const st = Math.max(1, Math.min(this.best(), stage));
+    if (st === this.s.stage) return;
+    if (st < this.s.stage) this.s.autoStage = false;
+    this.s.stage = st;
+    this.s.wall = 0;
     this.s.pendingBoss = false;
     this.s.grindKills = 0;
     this.emit('zoneChanged');
     this.emit('changed');
   }
 
-  /** Go to the newest dream: the next zone, or the deepest unlocked Deeper Dream. */
+  setAutoStage(on: boolean): void {
+    this.s.autoStage = on;
+    this.s.wall = 0;
+    this.emit('changed');
+  }
+
+  /** Go to the newest dream, on its highest unlocked stage. */
   goToFrontier(): void {
     if (this.s.zoneIndex !== this.s.maxZone) this.travel(this.s.maxZone);
-    if (this.s.zoneIndex === LAST_ZONE) this.setDepth(this.s.maxDepth);
+    else this.setStage(this.best());
   }
 
   setGrindBoss(on: boolean): void {

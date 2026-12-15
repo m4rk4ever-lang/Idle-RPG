@@ -54,9 +54,21 @@ export const B = {
     hitDelay: 0.11, // s between the start of a swing and its damage (matches the windup frame)
     enemyHitDelay: 0.1,
     respawnTime: 3,
-    depthLevelStep: 4, // monster levels added per "Deeper Dream" in the last zone
     slowFactor: 0.6,
     slowDuration: 3,
+  },
+
+  stage: {
+    perZone: 10, // stage 10 of each zone is the boss stage
+    endlessLevels: 1, // last zone: monster levels per stage (it goes on forever, a boss every 10 stages)
+    eliteFrom: 4, // elites start appearing at this stage
+    eliteBase: 0.04, // chance per monster at eliteFrom
+    elitePerStage: 0.02,
+    eliteMax: 0.25,
+    elite: { hp: 3, atk: 1.5, reward: 3, drop: 3, scale: 1.22 },
+    groupEvery: 4, // one more monster in the largest groups every this many stages
+    maxGroup: 5,
+    wallRetryPower: 1.1, // after being pushed back, climb again once 10% stronger
   },
 
   gear: {

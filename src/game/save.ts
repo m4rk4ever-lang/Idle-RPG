@@ -8,9 +8,12 @@ export interface SaveState {
   dust: number;
   zoneIndex: number; // where the party is now
   maxZone: number; // frontier: highest unlocked zone
-  depth: number; // chosen "Deeper Dream" in the last zone
-  maxDepth: number; // deepest Deeper Dream unlocked
-  kills: number; // kills towards the frontier boss
+  stage: number; // stage within the current dream (1..10; endless in the last dream)
+  stageBest: Record<number, number>; // highest unlocked stage per dream
+  stageKills: number; // kills on the frontier stage towards clearing it (or towards its boss)
+  autoStage: boolean; // move on to the next stage by itself until the hero hits a wall
+  wall: number; // stage the hero was pushed back from (0 = none)
+  wallPower: number; // hero power at that moment; climbing again waits until clearly stronger
   grindBoss: boolean; // player chose to farm the (already beaten) boss of the current dream
   grindKills: number; // kills since the last grind boss
   look: 'm' | 'f'; // hero appearance
@@ -29,7 +32,7 @@ export interface SaveState {
   hints: string[]; // tutorial tips already shown
   companions: Record<string, { level: number; xp: number }>; // companions that joined
   party: string[]; // companions in the active party (XP and combat); the rest sit on the bench
-  worldVer: number; // 2 = act 1 has four dreams (Deeper Dreams moved to The Nightlight)
+  worldVer: number; // 3 = dreams have stages (Deeper Dreams became endless stages)
   created: number;
   totals: { kills: number; bosses: number };
 }
@@ -43,9 +46,12 @@ export function defaultState(): SaveState {
     dust: 0,
     zoneIndex: 0,
     maxZone: 0,
-    depth: 0,
-    maxDepth: 0,
-    kills: 0,
+    stage: 1,
+    stageBest: { 0: 1 },
+    stageKills: 0,
+    autoStage: true,
+    wall: 0,
+    wallPower: 0,
     grindBoss: false,
     grindKills: 0,
     look: 'm',
@@ -64,7 +70,7 @@ export function defaultState(): SaveState {
     hints: [],
     companions: {},
     party: [],
-    worldVer: 2,
+    worldVer: 3,
     created: now,
     totals: { kills: 0, bosses: 0 },
   };
@@ -85,16 +91,26 @@ export function loadState(): SaveState {
 }
 
 /** Brings older saves up to date with the current world. */
-function migrate(s: SaveState): SaveState {
-  s.maxDepth = Math.max(s.maxDepth, s.depth);
+function migrate(raw: SaveState & { depth?: number; maxDepth?: number; kills?: number }): SaveState {
+  const s = raw;
+  let maxDepth = Math.max(s.maxDepth ?? 0, s.depth ?? 0);
   if (!s.worldVer) {
-    // Deeper Dreams used to be in Peppermint Woods; now Toy Attic and The Nightlight come first.
-    // Anyone who went deeper there has beaten Queen Gumdrop, so the Toy Attic opens for them.
-    if (s.maxDepth > 0) s.maxZone = Math.max(s.maxZone, 2);
-    s.depth = 0;
-    s.maxDepth = 0;
-    s.worldVer = 2;
+    // v1: Deeper Dreams were in Peppermint Woods; whoever went deeper has beaten Queen Gumdrop
+    if (maxDepth > 0) s.maxZone = Math.max(s.maxZone, 2);
+    maxDepth = 0;
   }
+  if (!s.worldVer || s.worldVer < 3) {
+    // v2 → v3: dreams got ten stages each; Deeper Dream +N in The Nightlight became stage 10N + 1
+    s.stageBest = {};
+    for (let i = 0; i < s.maxZone; i++) s.stageBest[i] = 10;
+    s.stageBest[s.maxZone] = s.worldVer === 2 && s.maxZone === 3 && maxDepth > 0 ? maxDepth * 10 + 1 : 1;
+    s.stage = s.stageBest[s.zoneIndex] ?? 1;
+    s.stageKills = 0;
+    s.worldVer = 3;
+  }
+  delete raw.depth;
+  delete raw.maxDepth;
+  delete raw.kills;
   return s;
 }
 

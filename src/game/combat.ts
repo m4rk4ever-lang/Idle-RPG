@@ -8,6 +8,7 @@ export interface Enemy {
   uid: number;
   def: MonsterDef;
   boss: boolean;
+  elite: boolean;
   hp: number;
   maxHp: number;
   atk: number;
@@ -49,10 +50,15 @@ export class Combat extends Emitter {
   private autoCount = 0;
   private uid = 1;
 
+  /** On-screen width; elites are drawn bigger. */
+  static width(def: MonsterDef, elite = false): number {
+    return def.w * (elite ? B.stage.elite.scale : 1);
+  }
+
   /** Where the front enemy stops: its edge just overlapping the hero's front. */
-  static reach(def: MonsterDef, boss = false): number {
+  static reach(def: MonsterDef, boss = false, elite = false): number {
     const f = def.reach ?? (boss ? B.world.bossReachFactor : B.world.reachFactor);
-    return B.world.heroX + B.world.heroFront + (def.w / 2) * f;
+    return B.world.heroX + B.world.heroFront + (Combat.width(def, elite) / 2) * f;
   }
 
   /** Average time from a group appearing to the first blow, used by the offline simulation. */
@@ -65,10 +71,10 @@ export class Combat extends Emitter {
   private slots(): number[] {
     const out: number[] = [];
     this.enemies.forEach((e, i) => {
-      if (i === 0) out.push(Combat.reach(e.def, e.boss));
+      if (i === 0) out.push(Combat.reach(e.def, e.boss, e.elite));
       else {
         const prev = this.enemies[i - 1];
-        out.push(out[i - 1] + ((prev.def.w + e.def.w) / 2) * B.world.queueGap);
+        out.push(out[i - 1] + ((Combat.width(prev.def, prev.elite) + Combat.width(e.def, e.elite)) / 2) * B.world.queueGap);
       }
     });
     return out;
@@ -296,29 +302,32 @@ export class Combat extends Emitter {
       const m = this.m.monster(zone.boss, true);
       this.bossFight = true;
       this.bossTimeLeft = B.boss.timer;
-      this.addEnemy(zone.boss, true, m.hp, m.atk, B.world.spawnX + zone.boss.w / 2);
+      this.addEnemy(zone.boss, true, m.hp, m.atk, B.world.spawnX + zone.boss.w / 2, false);
       this.emit('bossStart', zone.boss);
       return;
     }
-    const [lo, hi] = zone.group;
+    const [lo, hi] = this.m.group();
     const n = lo + Math.floor(Math.random() * (hi - lo + 1));
     // line them up just off screen, a little further apart than their queue spots
     let x = B.world.spawnX;
     let prevW = 0;
     for (let i = 0; i < n; i++) {
       const def = zone.monsters[Math.floor(Math.random() * zone.monsters.length)];
-      const m = this.m.monster(def, false);
-      x += i === 0 ? def.w / 2 : (prevW + def.w) / 2 + 30;
-      prevW = def.w;
-      this.addEnemy(def, false, m.hp, m.atk, x);
+      const elite = Math.random() < this.m.eliteChance();
+      const m = this.m.monster(def, false, elite);
+      const w = Combat.width(def, elite);
+      x += i === 0 ? w / 2 : (prevW + w) / 2 + 30;
+      prevW = w;
+      this.addEnemy(def, false, m.hp, m.atk, x, elite);
     }
   }
 
-  private addEnemy(def: MonsterDef, boss: boolean, hp: number, atk: number, x: number): void {
+  private addEnemy(def: MonsterDef, boss: boolean, hp: number, atk: number, x: number, elite: boolean): void {
     const e: Enemy = {
       uid: this.uid++,
       def,
       boss,
+      elite,
       hp,
       maxHp: hp,
       atk,
@@ -349,7 +358,7 @@ export class Combat extends Emitter {
     if (e.boss) {
       this.endBoss(true);
     } else {
-      this.m.onKill(e.def);
+      this.m.onKill(e.def, undefined, e.elite);
     }
   }
 
@@ -382,6 +391,8 @@ export class Combat extends Emitter {
       this.bossFight = false;
       this.m.onBossFail(this.bossKind);
       this.emit('bossFail');
+    } else {
+      this.m.onHeroDeath(); // auto-advance: drop back a stage and farm there
     }
   }
 }

@@ -5,7 +5,7 @@ import { SLOTS } from '../src/data/balance';
 import { GameModel, emptyReport } from '../src/game/model';
 import { itemPower } from '../src/game/items';
 import { defaultState } from '../src/game/save';
-import { killRate, bossWinnable } from '../src/game/offline';
+import { killRate, bossWinnable, hitsWall } from '../src/game/offline';
 import { ZONES } from '../src/data/zones';
 
 const hours = Number(process.argv[2] ?? 24);
@@ -15,7 +15,7 @@ let t = 0;
 let carry = 0;
 const milestones: string[] = [];
 let lastZone = -1;
-let lastDepth = -1;
+let lastStage = -1;
 const step = 10; // seconds
 
 function equipBest() {
@@ -41,7 +41,8 @@ while (t < hours * 3600) {
   carry -= k;
   while (k-- > 0) {
     const z = m.zone;
-    m.onKill(z.monsters[Math.floor(Math.random() * z.monsters.length)], report);
+    if (hitsWall(m)) m.onHeroDeath();
+    m.onKill(z.monsters[Math.floor(Math.random() * z.monsters.length)], report, Math.random() < m.eliteChance());
     const kind = m.nextBoss();
     if (kind) {
       if (bossWinnable(m)) m.onBossWin(kind, report);
@@ -55,10 +56,10 @@ while (t < hours * 3600) {
     if (m.newDreamWaiting) m.goToFrontier();
     if (m.bossReady && bossWinnable(m)) m.challengeBoss();
   }
-  if (m.s.zoneIndex !== lastZone || m.s.depth !== lastDepth) {
-    milestones.push(`${fmtT(t)}  lv ${m.s.level}  ${ZONES[m.s.zoneIndex].name}${m.s.depth ? ' +' + m.s.depth : ''}`);
+  if (m.s.zoneIndex !== lastZone || (m.s.stage !== lastStage && m.s.stage % 5 === 1)) {
+    milestones.push(`${fmtT(t)}  lv ${m.s.level}  ${ZONES[m.s.zoneIndex].name} stage ${m.s.stage}`);
     lastZone = m.s.zoneIndex;
-    lastDepth = m.s.depth;
+    lastStage = m.s.stage;
   }
   if (t % (hours * 3600 / 8) === 0) milestones.push(`   ${fmtT(t)} status: lv ${m.s.level}, kills ${report.kills}, boss fails ${report.bossFails}, atk ${m.stats.atk.toFixed(0)}, hp ${m.stats.maxHp.toFixed(0)}`);
 }

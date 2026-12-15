@@ -124,7 +124,6 @@ h3 small { font-weight: normal; color: var(--muted); font-size: 12px; }
 @keyframes pulse { 50% { transform: scale(1.06); } }
 .boss-card .btn { margin-top: 8px; }
 .btn[disabled] { opacity: 0.45; pointer-events: none; }
-.zone .depth { margin-top: 8px; align-items: center; }
 #hud .hud-row.small > * { white-space: nowrap; }
 #hud-zone { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
@@ -283,3 +282,14 @@ h3 small { font-weight: normal; color: var(--muted); font-size: 12px; }
 .slot-dot.on { color: var(--lavender); }
 .slot-dot.open { color: var(--indigo); }
 #tabs button { font-size: 14px; }
+
+/* Stages */
+.stage-card .pips { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin: 10px 0 6px; }
+.pip { font: inherit; font-size: 12px; aspect-ratio: 1; border-radius: 9px; border: 2px solid #d9d2ff; background: #fff; color: var(--indigo); padding: 0; }
+.pip.done { background: #e9e4ff; border-color: #c9c0ff; }
+.pip.open { border-color: var(--gold); background: #fff8dc; }
+.pip.here { background: var(--indigo); border-color: var(--indigo); color: #fff; }
+.pip.locked { opacity: .35; }
+.stage-nav { margin: 8px 0 4px; }
+.stage-nav .auto { font-size: 13px; }
+.stage-nav .auto input { width: 20px; height: 20px; accent-color: var(--lavender); }

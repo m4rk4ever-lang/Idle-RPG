@@ -19,8 +19,8 @@ export interface ZoneDef {
   act: number;
   actName: string;
   name: string;
-  level: number; // monster level
-  killsForBoss: number;
+  level: number; // monster level at stage 1 (stage 10 reaches just below the next dream)
+  stageKills: number; // kills to clear one stage (on the boss stage: before the boss can be challenged)
   group: [number, number];
   monsters: MonsterDef[];
   boss: MonsterDef;
@@ -44,13 +44,13 @@ export const ZONES: ZoneDef[] = [
     actName: "The Child's Dream",
     name: 'Pillow Fields',
     level: 1,
-    killsForBoss: 50,
+    stageKills: 4,
     group: [1, 2],
     monsters: [
       { id: 'fluffball', name: 'Fluffball', hp: 1, atk: 1, color: 0xf4ecff, w: 132, h: 125, shape: 'blob' },
       { id: 'sock_puppet', name: 'Sock Puppet', hp: 1.25, atk: 0.85, color: 0xff9ec4, w: 100, h: 145, shape: 'tall' },
     ],
-    boss: { id: 'grand_fluff', name: 'The Grand Fluff', hp: 1, atk: 1, color: 0xbdb6d6, w: 236, h: 255, shape: 'blob' },
+    boss: { id: 'grand_fluff', name: 'The Grand Fluff', hp: 0.6, atk: 0.8, color: 0xbdb6d6, w: 236, h: 255, shape: 'blob' },
     itemPrefix: 'Pillowsteel',
     palette: {
       skyTop: 0xffd6ec,
@@ -67,7 +67,7 @@ export const ZONES: ZoneDef[] = [
     actName: "The Child's Dream",
     name: 'Peppermint Woods',
     level: 8,
-    killsForBoss: 80,
+    stageKills: 12,
     group: [1, 3],
     monsters: [
       { id: 'gummy_bear', name: 'Gummy Bear', hp: 1.1, atk: 1, color: 0x7fe3a0, w: 86, h: 145, shape: 'blob' },
@@ -90,8 +90,8 @@ export const ZONES: ZoneDef[] = [
     act: 1,
     actName: "The Child's Dream",
     name: 'Toy Attic',
-    level: 18,
-    killsForBoss: 150,
+    level: 24,
+    stageKills: 15,
     group: [2, 3],
     monsters: [
       { id: 'tin_soldier', name: 'Tin Soldier', hp: 1.2, atk: 0.9, color: 0x9fb4d8, w: 80, h: 150, shape: 'tall' },
@@ -113,8 +113,8 @@ export const ZONES: ZoneDef[] = [
     act: 1,
     actName: "The Child's Dream",
     name: 'The Nightlight',
-    level: 28,
-    killsForBoss: 200,
+    level: 38,
+    stageKills: 20,
     group: [2, 4],
     monsters: [
       { id: 'shadow_hand', name: 'Shadow Hand', hp: 0.85, atk: 1.25, color: 0x3a3160, w: 90, h: 130, shape: 'tall' },
@@ -137,9 +137,35 @@ export const ZONES: ZoneDef[] = [
 
 export const LAST_ZONE = ZONES.length - 1;
 
-export function monsterLevel(zoneIndex: number, depth: number): number {
-  const extra = zoneIndex === LAST_ZONE ? depth * B.world.depthLevelStep : 0;
-  return ZONES[zoneIndex].level + extra;
+export const STAGES = B.stage.perZone;
+
+/** Monster level on a stage: climbs from the dream's level to just below the next dream. */
+export function monsterLevel(zoneIndex: number, stage: number): number {
+  const z = ZONES[zoneIndex];
+  const st = Math.max(1, stage);
+  const next = ZONES[zoneIndex + 1];
+  const span = next ? next.level - 1 - z.level : (STAGES - 1) * B.stage.endlessLevels;
+  let lvl = z.level + Math.round(((Math.min(st, STAGES) - 1) * span) / (STAGES - 1));
+  if (st > STAGES) lvl += Math.round((st - STAGES) * B.stage.endlessLevels);
+  return lvl;
+}
+
+export const isBossStage = (stage: number) => stage % STAGES === 0;
+/** The boss stage that closes the block of ten this stage belongs to. */
+export const blockBossStage = (stage: number) => Math.ceil(Math.max(1, stage) / STAGES) * STAGES;
+
+/** Groups grow with the stage. */
+export function stageGroup(z: ZoneDef, stage: number): [number, number] {
+  const extra = Math.floor((Math.min(stage, 3 * STAGES) - 1) / B.stage.groupEvery);
+  const max = B.stage.maxGroup;
+  return [Math.min(max, z.group[0] + Math.floor(extra / 2)), Math.min(max, z.group[1] + extra)];
+}
+
+/** Chance that a monster is an Elite: bigger, tougher, more loot. */
+export function eliteChance(stage: number): number {
+  const e = B.stage;
+  if (stage < e.eliteFrom) return 0;
+  return Math.min(e.eliteMax, e.eliteBase + e.elitePerStage * (stage - e.eliteFrom));
 }
 
 export interface MonsterStats {
@@ -149,7 +175,7 @@ export interface MonsterStats {
   dust: number;
 }
 
-export function monsterStats(level: number, def: MonsterDef, boss: boolean): MonsterStats {
+export function monsterStats(level: number, def: MonsterDef, boss: boolean, elite = false): MonsterStats {
   const m = B.monster;
   const L = level - 1;
   let hp = m.hp * Math.pow(m.hpGrowth, L) * def.hp;
@@ -161,6 +187,13 @@ export function monsterStats(level: number, def: MonsterDef, boss: boolean): Mon
     atk *= B.boss.atkMult;
     xp *= B.boss.xpMult;
     dust *= B.boss.dustMult;
+  }
+  if (elite) {
+    const e = B.stage.elite;
+    hp *= e.hp;
+    atk *= e.atk;
+    xp *= e.reward;
+    dust *= e.reward;
   }
   return { hp, atk, xp, dust };
 }

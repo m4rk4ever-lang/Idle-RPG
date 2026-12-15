@@ -117,9 +117,15 @@ export class BattleScene extends Phaser.Scene {
     c.on('bossWin', () => this.banner('BOSS DEFEATED!', '#ffe27a'));
     c.on('bossFail', () => this.banner('The boss was too strong…', '#c9c2e6'));
     // after the "boss defeated" banner: the new dream is open, the player decides when to go
-    this.m.on('zoneUnlocked', (u: { name: string; depth: number }) =>
-      this.time.delayedCall(1700, () => this.banner(`${u.depth ? `Deeper Dream +${u.depth}` : u.name} unlocked!\nTap Travel when you're ready`, '#ffe27a')),
+    this.m.on('zoneUnlocked', (u: { name: string; stage: number }) =>
+      this.time.delayedCall(1700, () =>
+        this.banner(u.stage ? `Stage ${u.stage} open!` : `${u.name} unlocked!\nTap Travel when you're ready`, '#ffe27a'),
+      ),
     );
+    this.m.on('stageChanged', (d: { stage: number; why: string }) => {
+      if (d.why === 'wall') this.time.delayedCall(900, () => this.banner(`Too strong!\nBack to stage ${d.stage}`, '#c9c2e6'));
+      else this.stageBanner(`Stage ${d.stage}`);
+    });
     this.m.on('levelUp', (lvl: number) => {
       play('level');
       this.levelUp(lvl);
@@ -303,12 +309,22 @@ export class BattleScene extends Phaser.Scene {
     const tex = this.textures.get(key);
     const hasFrames = tex.frameTotal > 2; // __BASE + frames
     const sprite = this.add.image(0, 0, key, hasFrames ? MON_FRAMES.idle : undefined).setOrigin(0.5, 1);
-    const targetH = e.def.h;
+    const targetH = e.def.h * (e.elite ? B.stage.elite.scale : 1);
     const baseScale = targetH / sprite.height;
     sprite.setScale(baseScale);
     const hpBar = this.add.graphics();
     const shadow = this.add.ellipse(0, -2, sprite.displayWidth * 0.55, 14, 0x312a5c, 0.22);
-    const root = this.add.container(e.x, GROUND_Y, [shadow, sprite, hpBar]).setDepth(4);
+    const parts: Phaser.GameObjects.GameObject[] = [shadow];
+    if (e.elite) {
+      // elites: a golden glow behind them and a little crown label
+      const glow = this.add.ellipse(0, -targetH / 2, sprite.displayWidth * 1.15, targetH * 1.1, 0xffd454, 0.28);
+      this.tweens.add({ targets: glow, alpha: 0.12, duration: 600, yoyo: true, repeat: -1 });
+      const tag = this.add
+        .text(0, -targetH - 30, '★ ELITE', { fontFamily: FONT, fontSize: '15px', fontStyle: 'bold', color: '#ffe27a', stroke: '#312a5c', strokeThickness: 4 })
+        .setOrigin(0.5, 1);
+      parts.push(glow, sprite, hpBar, tag);
+    } else parts.push(sprite, hpBar);
+    const root = this.add.container(e.x, GROUND_Y, parts).setDepth(4);
     this.views.set(e.uid, { e, root, sprite, hpBar, hasFrames, baseScale, busy: false });
     root.setAlpha(0);
     this.tweens.add({ targets: root, alpha: 1, duration: 250 });
@@ -455,6 +471,17 @@ export class BattleScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(15);
     this.tweens.add({ targets: t, y: y - 50, alpha: 0, duration: life, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
+  }
+
+  /** Small, quick notice in the top corner that does not cover the fight. */
+  private stageBanner(text: string) {
+    const t = this.add
+      .text(VIEW_W - 20, 20, text, { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#ffffff', stroke: '#312a5c', strokeThickness: 6 })
+      .setOrigin(1, 0)
+      .setDepth(30)
+      .setAlpha(0);
+    this.tweens.add({ targets: t, alpha: 1, y: 30, duration: 200 });
+    this.tweens.add({ targets: t, alpha: 0, delay: 1300, duration: 400, onComplete: () => t.destroy() });
   }
 
   private banner(text: string, color: string) {

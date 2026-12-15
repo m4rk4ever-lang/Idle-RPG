@@ -1,6 +1,6 @@
 import { B, FUSION_COUNT, RARITIES, RARITY_ORDER, SLOTS, SlotId, slotDef } from '../data/balance';
 import { DREAMKNIGHT_PASSIVES, DREAMKNIGHT_SKILLS } from '../data/skills';
-import { LAST_ZONE, ZONES, monsterLevel } from '../data/zones';
+import { LAST_ZONE, STAGES, ZONES, blockBossStage, monsterLevel } from '../data/zones';
 import { UI_ICONS } from '../art/manifest';
 import { Combat } from '../game/combat';
 import { Item, collectKey, itemName, itemPower, itemStats, nextRarity, qty, upgradeCost } from '../game/items';
@@ -83,20 +83,26 @@ export class Ui {
     $('#hud-xp').style.width = `${Math.min(100, (s.xp / need) * 100)}%`;
     $('#hud-dust').textContent = fmt(s.dust);
     const zone = this.m.zone;
-    const depth = s.zoneIndex === LAST_ZONE && s.depth > 0 ? ` +${s.depth}` : '';
-    $('#hud-zone').textContent = `${zone.name}${depth}`;
+    const endless = s.stage > STAGES || s.zoneIndex === LAST_ZONE;
+    $('#hud-zone').textContent = `${zone.name} · ${endless ? `Stage ${s.stage}` : `${s.stage}/${STAGES}`}`;
+    const m = this.m;
+    const left = Math.max(0, m.stageKillsNeeded - s.stageKills);
     let status: string;
     let action: 'boss' | 'frontier' | null = null;
     if (this.c.bossFight) status = `⚔️ ${this.c.bossKind === 'grind' ? 'Boss grind' : 'Boss fight'} · ${Math.ceil(this.c.bossTimeLeft)}s`;
     else if (s.pendingBoss) status = 'Boss on its way…';
-    else if (this.m.atFrontier && this.m.bossReady) {
+    else if (m.bossReady) {
       status = 'Boss ready';
       action = 'boss';
-    } else if (this.m.atFrontier) status = `Boss in ${this.m.bossKillsNeeded - s.kills} kills`;
-    else if (this.m.newDreamWaiting) {
+    } else if (m.newDreamWaiting && m.onTopStage && m.onBossStage && m.canGrindBoss) {
       status = s.grindBoss ? 'Grinding the boss' : 'New dream open';
       action = 'frontier';
-    } else status = 'Farming a cleared dream';
+    } else if (m.onTopStage) status = m.onBossStage ? `Boss in ${left} kills` : `Next stage in ${left}`;
+    else if (s.wall && s.autoStage) status = `Too strong ahead · farming`;
+    else if (m.newDreamWaiting) {
+      status = 'New dream open';
+      action = 'frontier';
+    } else status = s.autoStage ? 'Climbing…' : 'Farming';
     $('#hud-status').textContent = status;
     $('#hud-moon').hidden = !moonReady(this.m) || !$('#modal').hidden;
     this.checkHints();
@@ -105,7 +111,7 @@ export class Ui {
     btn.hidden = !action;
     if (btn.textContent !== label) btn.textContent = label;
     btn.dataset.act = action ?? '';
-    const prog = this.m.atFrontier ? Math.min(1, s.kills / this.m.bossKillsNeeded) : 1;
+    const prog = m.onTopStage ? Math.min(1, s.stageKills / m.stageKillsNeeded) : 1;
     $('#hud-boss').style.width = `${prog * 100}%`;
     const sp = this.m.skillPoints;
     const badge = $('#tab-hero-badge');
@@ -388,34 +394,68 @@ export class Ui {
     const cards = ZONES.map((z, i) => {
       const locked = i > s.maxZone;
       const here = i === s.zoneIndex;
-      const isLast = i === LAST_ZONE;
-      const cleared = i < s.maxZone || (isLast && s.maxDepth > 0);
-      const lvl = monsterLevel(i, isLast && here ? s.depth : 0);
+      const best = m.best(i);
+      const cleared = i < s.maxZone || best > STAGES;
+      const lo = monsterLevel(i, 1);
+      const hi = monsterLevel(i, STAGES);
+      const prog = locked ? '' : i === LAST_ZONE && best > STAGES ? `stage ${best} open` : `stage ${Math.min(best, STAGES)}/${STAGES}`;
       const status = locked ? '🔒 Defeat the previous boss' : here ? 'You are here' : cleared ? '✓ Cleared' : 'New!';
-      const depthPicker =
-        isLast && here && s.maxDepth > 0
-          ? `<div class="row between depth"><span><b>Deeper Dream</b><small>${s.depth ? `+${s.depth}` : 'surface'} of +${s.maxDepth} unlocked</small></span>
-             <span class="row gap"><button class="btn small ghost" data-act="depth" data-d="${s.depth - 1}" ${s.depth <= 0 ? 'disabled' : ''}>−</button>
-             <button class="btn small ghost" data-act="depth" data-d="${s.depth + 1}" ${s.depth >= s.maxDepth ? 'disabled' : ''}>+</button></span></div>`
-          : '';
       return `<div class="card zone ${locked ? 'locked' : ''} ${here ? 'here' : ''}">
-        <div class="grow"><b>${z.name}</b><small>Act ${z.act} · ${z.actName} · monster level ${lvl}</small>
-        <small class="muted">${z.actBoss ? 'Act boss' : 'Boss'}: ${z.boss.name} ${status ? '· ' + status : ''}</small>${depthPicker}</div>
+        <div class="grow"><b>${z.name}</b><small>Act ${z.act} · monster level ${lo}–${hi}${i === LAST_ZONE ? '+' : ''}${prog ? ' · ' + prog : ''}</small>
+        <small class="muted">${z.actBoss ? 'Act boss' : 'Boss'}: ${z.boss.name} · ${status}</small></div>
         ${!locked && !here ? `<button class="btn small" data-act="travel" data-zone="${i}">Travel</button>` : ''}</div>`;
     }).join('');
 
+    // stage picker for the current dream: one pip per stage of the current block of ten
+    const best = m.best();
+    const block = blockBossStage(s.stage) - STAGES;
+    const pips = Array.from({ length: STAGES }, (_, k) => {
+      const st = block + k + 1;
+      const cls = st === s.stage ? 'here' : st < best ? 'done' : st === best ? 'open' : 'locked';
+      const label = st % STAGES === 0 ? '👑' : String(st);
+      return `<button class="pip ${cls}" data-act="stage" data-d="${st}" ${st > best ? 'disabled' : ''}>${label}</button>`;
+    }).join('');
+    const ec = m.eliteChance();
+    const [g0, g1] = m.group();
+    const stageCard = `<section class="card stage-card">
+      <div class="row between"><b>${m.zone.name} · Stage ${s.stage}</b><span class="pill">monster level ${m.monsterLevel}</span></div>
+      <div class="pips">${pips}</div>
+      <small class="muted">Groups of ${g0}–${g1}${ec ? ` · ${Math.round(ec * 100)}% Elites (stronger, triple loot)` : ' · Elites from stage ' + B.stage.eliteFrom}</small>
+      <div class="row between stage-nav">
+        <button class="btn small ghost" data-act="stage" data-d="${s.stage - 1}" ${s.stage <= 1 ? 'disabled' : ''}>− Easier</button>
+        <label class="row gap auto"><input type="checkbox" data-act="auto" ${s.autoStage ? 'checked' : ''}><span>Auto-advance</span></label>
+        <button class="btn small ghost" data-act="stage" data-d="${s.stage + 1}" ${s.stage >= best ? 'disabled' : ''}>Harder +</button>
+      </div>
+      <small class="muted">${
+        s.wall && s.autoStage
+          ? `Stage ${s.wall} knocked you out: farming here until you are stronger, then it tries again.`
+          : s.autoStage
+            ? 'Clears a stage and walks on by itself, also while you are away. Bosses always wait for you.'
+            : 'Auto-advance is off: you stay on this stage.'
+      }</small>
+    </section>`;
+
     const boss = m.zone.boss;
     let bossCard: string;
-    if (m.atFrontier) {
-      const left = Math.max(0, m.bossKillsNeeded - s.kills);
-      bossCard = `<b>${boss.name}</b>
-        <small>${left ? `Defeat ${left} more monsters here, then challenge the boss when you feel ready.` : 'Ready when you are. Win to open the next dream.'}</small>
-        ${s.pendingBoss ? '<p class="muted">The boss appears after the current fight.</p>' : `<button class="btn wide" data-act="boss" ${left ? 'disabled' : ''}>Challenge the boss</button>`}`;
-    } else {
+    if (m.canGrindBoss) {
       bossCard = `<b>${boss.name} · ✓ beaten</b>
         <small>${m.newDreamWaiting ? 'A newer dream is open: travel there when you like.' : ''}</small>
         <label class="row between toggle"><span><b>Grind this boss</b><small>It comes back every ${B.boss.grindKills} kills, also while you are away, for extra loot. Never moves you on.</small></span>
           <input type="checkbox" data-act="grind" ${s.grindBoss ? 'checked' : ''}></label>`;
+    } else {
+      const bossStage = blockBossStage(s.stage);
+      const onIt = m.onBossStage && m.onTopStage;
+      const left = Math.max(0, m.stageKillsNeeded - s.stageKills);
+      const opens = s.zoneIndex < LAST_ZONE && bossStage === STAGES ? 'the next dream' : `stage ${bossStage + 1}`;
+      bossCard = `<b>${boss.name}</b> <span class="pill">stage ${bossStage}</span>
+        <small>${
+          !onIt
+            ? `Waits on stage ${bossStage}. Reach it first.`
+            : left
+              ? `Defeat ${left} more monsters here, then challenge the boss when you feel ready.`
+              : `Ready when you are. Win to open ${opens}.`
+        }</small>
+        ${s.pendingBoss ? '<p class="muted">The boss appears after the current fight.</p>' : `<button class="btn wide" data-act="boss" ${m.bossReady ? '' : 'disabled'}>Challenge the boss</button>`}`;
     }
     const debug = this.hooks.debug
       ? `<h3 class="section-title">Test tools <small>(prototype only)</small></h3><div class="row gap wrap">
@@ -425,10 +465,11 @@ export class Ui {
         <button class="btn small ghost" data-act="dbg-reset">Reset save</button></div>`
       : '';
     return `
+      ${stageCard}
       <section class="card boss-card">${bossCard}</section>
-      <h3 class="section-title">Choose your dream · Act 1 · The Child's Dream</h3>
+      <h3 class="section-title">Choose your dream</h3>
       ${cards}
-      <p class="muted hint">Act 2 arrives in a later build. Each win against Brom in The Nightlight opens a <b>Deeper Dream</b>: stronger monsters, better loot. You choose when to go deeper.</p>
+      <p class="muted hint">Every dream has ${STAGES} stages with a boss on the last. The last dream goes on forever: a boss every ${STAGES} stages.</p>
       ${debug}`;
   }
 
@@ -500,8 +541,11 @@ export class Ui {
       case 'grind':
         m.setGrindBoss((el as HTMLInputElement).checked);
         break;
-      case 'depth':
-        m.setDepth(Number(el.dataset.d));
+      case 'stage':
+        m.setStage(Number(el.dataset.d));
+        break;
+      case 'auto':
+        m.setAutoStage((el as HTMLInputElement).checked);
         break;
       case 'boss':
         m.challengeBoss();
@@ -550,7 +594,9 @@ export class Ui {
       ['fusion', m.s.items.some((i) => !m.isEquipped(i) && m.canFuse(i)), 'Three of a kind! In Gear you can fuse them into one item of a higher tier.'],
       ['pip', m.hasCompanion('pip'), 'Pip joined your party! The little nightlight heals you in fights. Meet Pip in the Party tab.'],
       ['brom', m.hasCompanion('brom'), 'Brom is healed and joins as your tank: he swipes, guards and softens every blow. See Party.'],
-      ['new_dream', m.newDreamWaiting && m.atFrontier === false, 'A new dream is open. Tap “Travel →” whenever you are ready.'],
+      ['stages', m.s.stage > 1, 'Stage cleared! Monsters get a little stronger every stage. In Dreams you can go back to an easier stage any time.'],
+      ['elite', m.s.stage >= B.stage.eliteFrom, 'Elites appear from here on: bigger, glowing, tougher, and they drop triple loot.'],
+      ['new_dream', m.newDreamWaiting, 'A new dream is open. Tap “Travel →” whenever you are ready.'],
     ];
     for (const [id, ok, text] of want) {
       if (ok && !m.s.hints.includes(id) && !this.hintQueue.includes(text)) {

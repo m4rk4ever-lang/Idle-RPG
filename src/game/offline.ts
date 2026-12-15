@@ -48,19 +48,34 @@ function dps(m: GameModel, group: number) {
   return { single, groupDps };
 }
 
-/** Kills per second at the current zone, including walking and the risk of dying. */
-export function killRate(m: GameModel): number {
+/** True when the hero keeps getting knocked out here: the wall of auto-advance. */
+export function hitsWall(m: GameModel): boolean {
+  return fight(m).net > m.stats.maxHp;
+}
+
+/** One group fight on the current stage, on average: how long a cycle takes and the HP lost. */
+function fight(m: GameModel) {
   const zone = m.zone;
-  const group = (zone.group[0] + zone.group[1]) / 2;
-  const avgHp = zone.monsters.reduce((a, d) => a + m.monster(d, false).hp, 0) / zone.monsters.length;
-  const avgAtk = zone.monsters.reduce((a, d) => a + m.monster(d, false).atk, 0) / zone.monsters.length;
+  const [lo, hi] = m.group();
+  const group = (lo + hi) / 2;
+  // elites: a share of the monsters is tougher (rewards are rolled per kill)
+  const ec = m.eliteChance();
+  const e = B.stage.elite;
+  const avgHp = (zone.monsters.reduce((a, d) => a + m.monster(d, false).hp, 0) / zone.monsters.length) * (1 + ec * (e.hp - 1));
+  const avgAtk = (zone.monsters.reduce((a, d) => a + m.monster(d, false).atk, 0) / zone.monsters.length) * (1 + ec * (e.atk - 1));
   const { groupDps } = dps(m, group);
   const fightTime = (avgHp * group) / groupDps;
   const walkIn = Combat.approachTime(zone.monsters);
-  let cycle = fightTime + walkIn + B.world.travelTime;
+  const cycle = fightTime + walkIn + B.world.travelTime;
   const dmgTaken = incoming(m, avgAtk) * fightTime;
   const regen = sustain(m) * fightTime + m.stats.maxHp * m.passive('dreamdrinker') * group;
   const net = dmgTaken - regen;
+  return { group, cycle, net };
+}
+
+/** Kills per second at the current zone, including walking and the risk of dying. */
+export function killRate(m: GameModel): number {
+  const { group, cycle, net } = fight(m);
   if (net > m.stats.maxHp) {
     // the hero dies regularly: only part of each group gets killed, plus respawn time
     const share = m.stats.maxHp / net;
@@ -97,19 +112,28 @@ export function simulateOffline(m: GameModel, start: number, end: number): Offli
     const chunk = Math.min(B.offline.chunkSeconds, left);
     m.simTime = start + (seconds - left) * 1000; // timed boosts follow the simulated clock
     left -= chunk;
-    carry += killRate(m) * chunk;
+    // auto-advance hits a wall: knocked out here, so step back and farm a stage lower
+    if (hitsWall(m)) m.onHeroDeath();
+    const rate = killRate(m);
+    carry += rate * chunk;
     let kills = Math.floor(carry);
     carry -= kills;
     const zone = m.zone;
     while (kills-- > 0) {
       const def = zone.monsters[Math.floor(Math.random() * zone.monsters.length)];
-      m.onKill(def, report);
+      const stage = m.s.stage;
+      m.onKill(def, report, Math.random() < m.eliteChance());
+      if (m.s.stage !== stage) {
+        left += kills / rate; // moved to another stage: the rest of this time runs at the new rate
+        break;
+      }
       // only bosses the player asked for: a challenge tapped before leaving, or grinding
       const kind = m.nextBoss();
       if (kind) {
         if (bossWinnable(m)) m.onBossWin(kind, report);
         else m.onBossFail(kind, report);
-        break; // monster level may have changed: recompute the rate next chunk
+        left += kills / rate; // monster level may have changed: recompute the rate
+        break;
       }
     }
   }
