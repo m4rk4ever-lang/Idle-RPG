@@ -5,6 +5,7 @@ import { GameModel } from '../game/model';
 import { exportCode, importCode, writeState } from '../game/save';
 import { saveSettings, settings } from '../game/settings';
 import { play, unlockAudio } from '../game/sfx';
+import { askPermission } from '../game/notify';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
@@ -179,7 +180,7 @@ export function openSettings(m: GameModel, opts: { inGame: boolean; onResetSave:
         <input type="range" min="0" max="100" value="${Math.round(settings.music * 100)}" data-set="music"></label>
       <label class="set-row"><span><b>Sound effects</b></span>
         <input type="range" min="0" max="100" value="${Math.round(settings.sfx * 100)}" data-set="sfx"></label>
-      <label class="set-row"><span><b>Notifications</b><small>Offline time full, boss ready (in the app version)</small></span>
+      <label class="set-row"><span><b>Notifications</b><small>Dream full, moon gift, boss ready. Never between 22:00 and 08:00 (app only)</small></span>
         <input type="checkbox" data-set="notifications" ${settings.notifications ? 'checked' : ''}></label>
       <label class="set-row"><span><b>Reduce motion</b><small>No screen shake</small></span>
         <input type="checkbox" data-set="reduceMotion" ${settings.reduceMotion ? 'checked' : ''}></label>
@@ -204,6 +205,7 @@ export function openSettings(m: GameModel, opts: { inGame: boolean; onResetSave:
     else if (k === 'notifications' || k === 'reduceMotion' || k === 'batterySaver') settings[k] = t.checked;
     else return;
     saveSettings();
+    if (k === 'notifications' && settings.notifications) void askPermission();
     if (k === 'sfx') play('click');
   };
   el.onclick = (ev) => {

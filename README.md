@@ -47,3 +47,22 @@ Replace a file in `public/art/` with new art of the same name and size ratio and
 ## Prototype notes
 
 `debug` in `src/main.ts` is on: the Dreams tab has test buttons (Away 1h, Night, +10K dust, Reset save). Turn it off for a release.
+
+## Android-app (APK)
+
+De app is een Capacitor-schil om dezelfde webgame. Bouwen (Java 21, Android SDK met platform 37, Node 24+):
+
+```bash
+ANDROID_HOME=/pad/naar/android-sdk npm run apk
+```
+
+Het resultaat staat in `release/dreamwalkers-debug.apk`. Krijg je "429 Too Many Requests" van Maven Central, zet dan `MIRROR=1` ervoor.
+
+**Meldingen** (`src/game/notify.ts`), alleen in de app, uit te zetten in Instellingen:
+- *Your dream is full*: als de offline-tijd vol is.
+- *A new moon gift*: de volgende ochtend om 09:00.
+- *Boss is waiting*: alleen als je al op de boss-stage staat; nooit eerder dan 30 minuten na vertrek.
+
+Nooit tussen 22:00 en 08:00 (dan schuift de melding naar 08:00). Meldingen die dicht bij elkaar liggen worden samengevoegd, en bij het openen van de app worden ze allemaal gewist.
+
+De app-id `app.dreamwalkers.idle` is tijdelijk, tot de naam vastligt. Na een release in de Play Store kan die niet meer veranderen.

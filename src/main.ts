@@ -7,6 +7,9 @@ import { moonReady } from './game/moon';
 import { simulateOffline } from './game/offline';
 import { clearState, hasSave, loadState } from './game/save';
 import { settings } from './game/settings';
+import { askPermission, cancelAll, scheduleAway } from './game/notify';
+import { App } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { BattleScene, VIEW_H, VIEW_W } from './scenes/BattleScene';
 import { StartScreen } from './ui/start';
 import { Ui } from './ui/ui';
@@ -78,17 +81,29 @@ function startGame() {
   model.save();
 
   // progress made while the app was in the background (browser pauses the game loop)
+  // reminders are only scheduled while the app is closed; opening it clears them
+  void cancelAll();
+  if (settings.notifications) void askPermission();
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       hiddenAt = Date.now();
       model.save();
+      void scheduleAway(model);
     } else if (hiddenAt) {
+      void cancelAll();
       if (!runOffline(hiddenAt, Date.now()) && moonReady(model)) ui.showMoon();
       hiddenAt = 0;
     }
   });
   window.addEventListener('pagehide', () => model.save());
+  if (Capacitor.isNativePlatform()) {
+    // the app can be swiped away without a visibility change: save and schedule on pause too
+    void App.addListener('pause', () => {
+      model.save();
+      void scheduleAway(model);
+    });
+  }
   setInterval(() => model.save(), B.autosaveSeconds * 1000);
 }
 
