@@ -103,3 +103,93 @@ Plain solid pure white background, flat front view, no perspective. Square forma
 
 ## G. Welkom-terug-illustratie
 Using the attached style guide and the attached Dreamknight character sheet as the exact reference, create a cozy illustration for a "welcome back" screen of a mobile game: the chibi Dreamknight asleep, sitting against a giant soft pillow on a quilted blanket hill under a starry pink-to-lavender night sky with a crescent moon, helmet tilted over the eyes, sword resting against the pillow, small "z z z" dream bubbles rising, a few glowing dream-dust sparkles around. Calm, warm and cute. No text. Portrait format, 3:4.
+
+---
+# Vervolg: prompts op volgorde van wanneer ze nodig zijn
+Upload bij elke prompt de **style guide**, plus de extra referenties die per prompt genoemd staan. Overzicht en volgorde: `TODO_ART.md`.
+
+## H. Startscherm-achtergrond (key art)
+Using the attached style guide and the Dreamknight character sheet as the exact reference, create the title screen key art for a cozy mobile idle RPG about walking through dreams. Portrait composition: at the bottom, the chibi Dreamknight stands on a small floating island made of a giant pillow and a quilted blanket, seen from behind at a three-quarter angle, sword glowing softly, cape moving in a gentle breeze, looking up. Above, a huge dreamy night sky fills most of the image: a big glowing crescent moon, swirling pink-to-lavender clouds, floating islands in the distance that hint at other dreams (one made of candy canes, one of toy blocks, one with a tiny lighthouse at sea), shooting stars and drifting dream-dust sparkles. Leave the upper third calm and fairly empty (soft clouds and stars only) so a game logo can be placed there later. No text, no logo. Portrait format, 9:16, highest resolution available.
+
+## I. Logo-embleem (zonder tekst)
+Using the attached style guide as the exact reference for colors, outlines and shading, design a game logo emblem without any text, for a cozy dreamy idle RPG: a glowing crescent moon cradling a small dreamsteel sword with a golden star crest at the hilt, a soft pillow-like cloud at the bottom, a few tiny stars around it, framed by a thin gold rim. Thick dark-purple outlines, soft cel shading, readable at small sizes. Centered, plain solid pure white background, no shadow. Square format, 1:1.
+(De naam van de game zetten we er in de game zelf in een lettertype bij. Zodra de naam vastligt, kan er eventueel een versie mét tekst bij: voeg dan toe *"with the title "NAAM" in chunky rounded storybook letters below the emblem"*.)
+
+## J. Intro-verhaal (3 plaatjes)
+Using the attached style guide and the Dreamknight character sheet as the exact reference, create three separate storybook illustrations for the intro of the game, side by side in one image with a clear white gap between them, each labeled with a small number:
+1. "THE DREAMERS": six enormous ancient creatures asleep among the clouds under a starry sky (a giant sleeping child wrapped in a blanket, an old fisherman whale, a clockwork inventor, a gardener made of vines, a forgotten king on a throne, and a vague starry shape), each with a soft glowing dream bubble above its head that contains a tiny world.
+2. "THE UNREST": the dream bubbles turning darker; inky purple-black shadow tendrils with small glowing red eyes creep into them, the cute worlds inside start to look like nightmares.
+3. "THE DREAMWALKER": the chibi Dreamknight stepping through a glowing doorway into a dream bubble, sword raised, brave and hopeful, sparkles around.
+Warm, cute, not scary. No text other than the small numbers. Wide format, 21:9.
+
+## K. Menu- en instellingen-iconen
+Using the attached style guide and the attached UI icons sheet as the exact reference for the look, create a sheet of small mobile game UI icons, each isolated with generous spacing and labeled below: SETTINGS (cog), MUSIC (note), SOUND (speaker), NOTIFICATIONS (bell), SAVE BACKUP (cloud with arrow), INFO (i in a circle), CLOSE (x), BACK (arrow left), LOCK (padlock), MOON GIFT (crescent moon with a small gift ribbon), PARTY (three small helmets), FORGE (anvil with a star spark). Same size and line weight for all, thick dark-purple outlines, lavender and gold colors, simple and readable at 32 pixels. Plain solid pure white background. Square format, 1:1.
+
+## L1. Licorice Snake — poses
+Using the attached style guide and the attached Peppermint Woods monster sheet as the exact reference for style, proportions and colors, draw the LICORICE SNAKE monster (the long, coiled black-and-purple licorice rope snake with a sugar-dusted head and small candy fangs) in strict side view facing left, in a single row of four key poses, evenly spaced and labeled: IDLE (coiled, head raised, swaying), MOVE (body stretched in an S-curve, slithering forward), ATTACK (head lunging forward to the left, mouth open, fangs showing), HIT (recoiling backwards, eyes squeezed shut, body bent). Same size and ground line in every pose. Plain solid pure white background, no shadows, no scenery. Wide format, 21:9.
+
+## L2. Queen Gumdrop — poses
+Using the attached style guide and the attached Peppermint Woods monster sheet as the exact reference for style, proportions and colors, draw the boss QUEEN GUMDROP (a large pink gumdrop queen with a round sugar-coated body, a tiny candy crown and a lollipop scepter, regal and grumpy) in strict side view facing left, in a single row of four key poses, evenly spaced and labeled: IDLE (standing proudly, scepter held up), MOVE (squashed mid-bounce, wobbling like jelly), ATTACK (swinging the lollipop scepter forward to the left), HIT (squished and recoiling, crown tilted, eyes squeezed shut). Same size and ground line in every pose; keep her body narrow enough that she does not look wider than she is tall. Plain solid pure white background, no shadows, no scenery. Wide format, 21:9.
+
+## M. Zone 3: Toy Attic — achtergrond
+Gebruik prompt 4 (Pillow Fields) en vervang de laagbeschrijvingen door:
+Layer 1 – SKY: a dim, warm attic ceiling with wooden beams, a round attic window with moonlight shining through and floating dust sparkles.
+Layer 2 – FAR: silhouettes of stacked old boxes, a rocking horse and a dollhouse, low contrast, dusty lavender.
+Layer 3 – MID: toy blocks with letters, a tin drum, a train track, scattered marbles, medium contrast.
+Layer 4 – GROUND: a flat walkable strip of old wooden floorboards with a worn patterned rug; the top edge is a clean horizontal line.
+
+## N. Zone 3: Toy Attic — monsters
+Using the attached style guide as the exact reference for style, proportions, outlines and colors, create a monster sheet for the "Toy Attic" zone. Each monster in strict side view facing left, full body, cute but grumpy, labeled panels:
+1. "TIN SOLDIER": a small dented tin toy soldier with a wind-up key in its back and a tiny bayonet made of a pencil.
+2. "WIND-UP MOUSE": a clockwork mouse with a big key, round wheels for feet and a springy tail.
+3. "BOSS: GENERAL TINBUCKET": a large bossy tin soldier general made from a tin bucket, with a medal-covered chest, a feather plume, a drum for a belly and a toy sabre. Clearly bigger than the other two.
+Plain solid pure white background, no shadows, no scenery. Landscape format, 16:9.
+Daarna per monster de poses met prompt 9 (naam en beschrijving vervangen, zoals in L1/L2).
+
+## O. Zone 4: The Nightlight — achtergrond
+Gebruik prompt 4 en vervang de laagbeschrijvingen door:
+Layer 1 – SKY: a dark child's bedroom at night, deep indigo, a glowing star-shaped nightlight casting a warm circle of light, glow-in-the-dark stars on the ceiling.
+Layer 2 – FAR: silhouettes of a half-open wardrobe with two glowing eyes inside, a toy shelf, curtains moving, low contrast.
+Layer 3 – MID: the edge of a big bed with a hanging blanket, slippers, a fallen picture book, long soft shadows.
+Layer 4 – GROUND: a flat walkable strip of a soft bedroom carpet with a few scattered toys; the top edge is a clean horizontal line.
+
+## P. Zone 4: The Nightlight — monsters + akte-boss Brom
+Using the attached style guide as the exact reference, create a monster sheet for "The Nightlight" zone, the last and spookiest zone of the first act, still cute and not truly scary. Each in strict side view facing left, labeled panels:
+1. "SHADOW HAND": a creeping inky purple shadow hand with little glowing eyes on the palm, walking on its fingertips.
+2. "CLOSET MONSTER": a small furry purple monster peeking out of a sock, big glowing eyes, cute fangs.
+3. "ACT BOSS: BROM, THE UNSTITCHED BEAR": a huge teddy bear gone nightmarish: torn seams with stuffing poking out, one missing button eye replaced by a glowing red one, a ragged ribbon, big claws made of safety pins, hunched and angry. Clearly the biggest; still recognisably a lovable teddy underneath.
+Plain solid pure white background, no shadows, no scenery. Landscape format, 16:9.
+Daarna per monster de poses met prompt 9.
+
+## Q. Companion Pip, the Nightlight (healer) — sheet + poses
+Using the attached style guide and the Dreamknight character sheet as the exact reference for style and proportions, create a character sheet for PIP, THE NIGHTLIGHT, a small friendly companion and healer: a tiny floating star-shaped nightlight spirit with a soft warm yellow glow, big round eyes, little stubby arms, a small glass bulb on its head like a cap, and a trail of sparkles below it instead of legs. About half the height of the Dreamknight. Show: SIDE VIEW (facing right), FRONT VIEW, and four small expressions (neutral, happy, worried, casting). Below that, in one row, six labeled poses in strict side view facing right, same size and float height: IDLE (floating), MOVE 1, MOVE 2 (bobbing forward), CAST (arms raised, glowing brighter, healing sparkles), HIT (flinching, glow flickering), CHEER. Plain solid pure white background, no scenery. Landscape format, 16:9.
+
+## R. Companion Brom (genezen) — sheet + poses
+Using the attached style guide, the Dreamknight character sheet and the BROM boss image as the exact reference, create a character sheet for BROM, THE UNSTITCHED BEAR as a friendly tank companion after he has been healed: the same big teddy bear, now cheerful and protective, seams neatly sewn up with visible colorful stitches, both button eyes back (one mismatched), a small bandage on his ear, a pot lid as a shield and a wooden spoon as a club. About 1.3 times the height of the Dreamknight. Show: SIDE VIEW (facing right), FRONT VIEW, four expressions (neutral, happy, determined, hurt). Below, one row of six labeled poses in strict side view facing right, same size and ground line: IDLE, WALK 1, WALK 2, BLOCK (shield raised), ATTACK (spoon swing), HIT. Plain solid pure white background, no scenery. Landscape format, 16:9.
+
+## S. Skill-iconen: rest van de Dreamknight
+Using the attached style guide and the attached UI icons sheet (with the existing DREAMSTEEL STRIKE and SOMNIC WAVE skill icons) as the exact reference, create eight round skill icons in exactly the same style, frame and size, each labeled below: AEGIS OF WAKING (a glowing moon shield), OATH OF THE WATCH (a raised sword with a red taunt ring), STARFALL CHARGE (a knight dashing with a star trail), NOCTURNE HYMN (a healing music note with moonlight), PHANTOM LEGION (three ghostly knight silhouettes), ECLIPSE VERDICT (a sword striking down in front of an eclipse), VIGIL'S RHYTHM (five small sword marks, the fifth glowing gold), DREAMDRINKER (a heart absorbing purple dream wisps). Plain solid pure white background. Wide format, 16:9.
+
+## T. Effecten 2 (nieuwe skills)
+Using the attached style guide and the attached FX sheet as the exact reference for style, create a second sheet of separate 2D game effects, each isolated with generous spacing and labeled: SHIELD BUBBLE (a translucent lavender dome with a moon emblem), HEAL (rising soft green-gold sparkles and plus signs), TAUNT (a pulsing red ring), CHARGE TRAIL (a horizontal streak of stars and speed lines), GHOST KNIGHT (a translucent blue ghostly knight silhouette), ECLIPSE (a dark sun ring with a bright corona), STUN (small stars circling). Bright, readable, no background. Plain solid pure white background. Square format, 1:1.
+
+## U. Party-portretten
+Using the attached style guide and the character sheets of the Dreamknight, Pip and Brom as the exact reference, create round portrait icons (head and shoulders, facing slightly right, friendly expression) for: DREAMKNIGHT (M), DREAMKNIGHT (F), PIP, BROM. Each inside the same simple round frame with a gold rim, same size, labeled below. Plain solid pure white background. Wide format, 16:9.
+
+## V. App-icoon
+Using the attached style guide, the logo emblem and the Dreamknight character sheet as the exact reference, create a mobile app icon: the chibi Dreamknight's helmeted head with the golden star crest, big determined eyes, in front of a large glowing crescent moon on a deep indigo-to-lavender night background with a few stars. Bold, simple shapes, readable at very small sizes, fills the whole square edge to edge (no rounded corners, no border, no text). Square format, 1:1, highest resolution available.
+
+## W. Maancyclus (login rewards) — iconen
+Using the attached style guide and the UI icons sheet as the exact reference, create a sheet of icons for a daily login reward calendar, each isolated and labeled: the seven moon phases as cute glowing moons with tiny sleepy faces (NEW MOON, WAXING CRESCENT, FIRST QUARTER, WAXING GIBBOUS, BRIGHT GIBBOUS, DREAM TONIC (a moon with a small potion bottle), FULL MOON (big, bright, smiling)), plus BLUE MOON (a special glowing blue full moon with sparkles), EXTRA PILLOW (a fluffy pillow with a small clock), DREAM TONIC POTION (a small bottle of swirling lavender liquid), COMPANION FRAGMENT (a glowing star-shaped puzzle piece), GIFT (a small wrapped present with a moon ribbon). Same size and style. Plain solid pure white background. Square format, 1:1.
+
+## X. Materialen akte 1
+Using the attached style guide and the UI icons sheet (with SUGAR CRYSTAL and STAR SHARD) as the exact reference, create six crafting material icons for the first act, in exactly the same style and size, each labeled: PILLOW STUFFING, SUGAR CRYSTAL (same as reference), PEPPERMINT SHARD, TIN SCRAP, SHADOW THREAD, STAR SHARD (same as reference). Plain solid pure white background. Wide format, 16:9.
+
+## Y. Andere classes: Starweaver en Moonhunter (later)
+Herhaal de Dreamknight-reeks (prompt 1-stijl character sheet, 2 onderdelen, 3 poses, en 6–8 voor de vrouwelijke versie) met deze beschrijvingen in plaats van de Dreamknight:
+- **STARWEAVER** (magie): flowing deep-blue robes with silver star embroidery, a pointed hat with a crescent moon, a staff topped with a floating star that leaves a sparkle trail, a small floating book. Poses: IDLE, WALK 1, WALK 2, CAST WIND-UP, CAST RELEASE, HIT.
+- **MOONHUNTER** (ranged): light leather armor in forest green and silver, a hooded cloak with a moon clasp, a silver longbow, a quiver of glowing moon-tipped arrows. Poses: IDLE, WALK 1, WALK 2, DRAW, SHOOT, HIT.
+Daarna per class ook 8 skill-iconen (zoals prompt S) met de skillnamen uit DESIGN.md §4.
+
+## Z. Achtergronden in hogere resolutie (optioneel)
+Herhaal prompt 4/5 (en later M, O), maar **één laag per afbeelding**, breed formaat 21:9, op de hoogste resolutie. Zo worden de achtergronden op de telefoon scherper.
