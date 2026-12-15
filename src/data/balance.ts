@@ -52,7 +52,7 @@ export const B = {
     enemyWalk: 60, // px/s enemies walk towards the hero on their own
     travelTime: 1.0, // walking with nothing on screen after a fight, before the next group appears
     hitDelay: 0.11, // s between the start of a swing and its damage (matches the windup frame)
-    enemyHitDelay: 0.1,
+    enemyHitDelay: 0.2, // wind-up + lunge of the enemy attack animation
     respawnTime: 3,
     slowFactor: 0.6,
     slowDuration: 3,

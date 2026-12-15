@@ -383,6 +383,7 @@ export class BattleScene extends Phaser.Scene {
     if (v.hasFrames) v.sprite.setFrame(frame);
   }
 
+  /** Attack: lean back in the attack pose, lunge at the hero, hold it a moment, step back. */
   private enemyAttack(e: Enemy) {
     const v = this.views.get(e.uid);
     if (!v) return;
@@ -390,12 +391,15 @@ export class BattleScene extends Phaser.Scene {
     v.sprite.x = 0;
     v.busy = true;
     this.setMonFrame(v, MON_FRAMES.attack);
-    this.tweens.add({
+    const reach = e.boss ? 40 : 30;
+    this.tweens.chain({
       targets: v.sprite,
-      x: -28,
-      duration: 110,
-      yoyo: true,
-      ease: 'Quad.easeOut',
+      tweens: [
+        { x: 8, duration: 110, ease: 'Sine.easeOut' }, // wind-up
+        { x: -reach, duration: 90, ease: 'Quad.easeIn' }, // the blow lands here (Combat.enemyHitDelay)
+        { x: -reach, duration: 140 }, // hold the pose so it reads
+        { x: 0, duration: 160, ease: 'Sine.easeInOut' },
+      ],
       onComplete: () => {
         v.busy = false;
         this.setMonFrame(v, MON_FRAMES.idle);
@@ -413,9 +417,21 @@ export class BattleScene extends Phaser.Scene {
       v.sprite.setTintFill(0xffffff);
       this.time.delayedCall(70, () => v.sprite.clearTint());
       if (!v.busy) {
+        // flinch: the hit pose, pushed back a little, held long enough to see
         v.busy = true;
         this.setMonFrame(v, MON_FRAMES.hit);
-        this.tweens.add({ targets: v.sprite, x: 10, duration: 70, yoyo: true, onComplete: () => { v.busy = false; this.setMonFrame(v, MON_FRAMES.idle); } });
+        this.tweens.chain({
+          targets: v.sprite,
+          tweens: [
+            { x: 14, duration: 70, ease: 'Quad.easeOut' },
+            { x: 14, duration: 110 },
+            { x: 0, duration: 120, ease: 'Sine.easeInOut' },
+          ],
+          onComplete: () => {
+            v.busy = false;
+            this.setMonFrame(v, MON_FRAMES.idle);
+          },
+        });
       }
     }
   }
@@ -598,14 +614,16 @@ export class BattleScene extends Phaser.Scene {
     this.heroHpBar.clear();
     this.drawBar(this.heroHpBar, B.world.heroX - 45, GROUND_Y + 12, 90, 9, Math.max(0, this.c.heroHp / st.maxHp), 0xff6f91);
 
-    // enemies follow their logical position, hop while walking on their own
+    // enemies follow their logical position; walking = a two-pose step cycle with a bob per step
+    const STEP = 0.17;
     for (const v of this.views.values()) {
       const e = v.e;
       v.root.x = e.x;
       const moving = e.moving;
-      if (!v.busy) this.setMonFrame(v, moving ? MON_FRAMES.move : MON_FRAMES.idle);
-      const hop = moving ? Math.abs(Math.sin(this.time.now / 140 + e.uid)) : 0;
-      v.sprite.y = -hop * 8;
+      const t = this.time.now / 1000 / STEP + e.uid * 0.37; // each monster on its own beat
+      if (!v.busy) this.setMonFrame(v, moving ? (Math.floor(t) % 2 === 0 ? MON_FRAMES.move : MON_FRAMES.idle) : MON_FRAMES.idle);
+      const hop = moving ? Math.sin((t % 1) * Math.PI) : 0;
+      v.sprite.y = -hop * (v.hasFrames ? 6 : 9); // single images hop a bit more to compensate
       const squash = moving ? 1 - hop * 0.06 : 1 + Math.sin(this.time.now / 260 + e.uid) * 0.02;
       v.sprite.setScale(v.baseScale * (2 - squash), v.baseScale * squash);
       v.hpBar.clear();
