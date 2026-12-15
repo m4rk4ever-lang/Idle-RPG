@@ -280,7 +280,65 @@ Optioneel idee: een kleine **eenmalige aankoop "Droomvanger"** die de ad-bonusse
 
 ---
 
-## 12. Roadmap
+## 12. Login rewards: de Maancyclus (concept)
+
+Elke dag dat je de game opent, krijg je een cadeautje van de maan. De beloningen volgen de maanfasen: zeven dagen van nieuwe maan naar volle maan, en vier volle manen vormen samen een maand.
+
+**Spelregels (vriendelijk, geen stress):**
+- **Geen straf bij het missen van een dag.** De cyclus wacht gewoon op je; hij telt dagen waarop je speelt, niet dagen op een rij. Wie een week op vakantie is, mist niets.
+- **Een nieuwe dag begint om 06:00 lokale tijd**, op het moment dat het nachtvenster eindigt ("je wordt wakker en de maan heeft iets achtergelaten").
+- **Geen extra pop-up.** Het cadeau zit onderaan het welkom-terug-scherm ("While you slept…") en wordt met dezelfde tik opgehaald. Kom je binnen zonder dat scherm, dan verschijnt er een klein maantje in de HUD.
+- **Beloningen groeien mee.** Dreamdust is altijd gelijk aan een vast aantal minuten farmen op jouw niveau, dus nooit nutteloos laat in het spel en nooit te sterk vroeg in het spel.
+- **Klokbescherming:** loopt de klok van het toestel terug, dan wacht het volgende cadeau tot de echte tijd is ingehaald (later: servertijd).
+
+**De week (7 fasen):**
+| Dag | Maanfase | Cadeau |
+|---|---|---|
+| 1 | 🌑 New Moon | Dreamdust (≈ 30 min farmen) |
+| 2 | 🌒 Waxing Crescent | **Extra Pillow**: +1 uur offline-cap voor je volgende afwezigheid |
+| 3 | 🌓 First Quarter | Materialen uit je huidige akte (tot het smeden er is: Dreamdust) |
+| 4 | 🌔 Waxing Gibbous | Gegarandeerd **Rare** item uit je huidige droom |
+| 5 | 🌖 Bright Gibbous | Dreamdust (≈ 60 min farmen) |
+| 6 | 🌗 Dream Tonic | +50% XP gedurende 2 uur, telt ook offline |
+| 7 | 🌕 **Full Moon** | Gegarandeerd **Epic** item + **fragmenten** van een zeldzame companion (Lumen, Grumble of Dustin) |
+
+**De maand (4 volle manen = 28 speeldagen):** bij de vierde volle maan volgt een **Blue Moon**-cadeau: een cosmetisch item (bijvoorbeeld een glans op je helm of zwaard; art nodig) of een Lucid item naar keuze. Het Droomdagboek houdt bij hoeveel manen je hebt verzameld.
+
+**Bewust niet:** geen dagelijkse streak die reset, geen premium-valuta, geen "betaal om een gemiste dag in te halen". Een ad om het cadeau te verdubbelen past wel in het ads-voorstel, maar komt er alleen na jouw akkoord.
+
+---
+
+## 13. Wat nog ontbreekt (gap-analyse, dec 2026)
+
+**A. Nodig voordat het als echte app voelt**
+1. **Startscherm**: logo, achtergrond, "Continue" / "New game", knop Settings.
+2. **Nieuw spel**: korte intro (3 plaatjes: de Dromers, de Onrust, jij als Droomloper), uiterlijk kiezen (m/v) en een naam. De class-keuze volgt rond level 5 (zie §4); in het prototype is alleen de Dreamknight speelbaar, de andere twee tonen "coming later".
+3. **Settings**: muziek- en geluidsvolume, meldingen aan/uit per soort, minder beweging (geen schermschudden), batterijbesparing (30 fps), save exporteren/importeren (back-upcode), reset, credits, privacy.
+4. **Geluid en muziek**: er zit nu nog helemaal geen audio in. Nodig: 1 rustig muzieknummer per akte, een bossnummer, en ~15 geluidseffecten (klap, crit, loot, level-up, knoppen). Bron kiezen: AI-muziek (bijv. Suno) en gratis geluidspakketten (bijv. Kenney, CC0).
+5. **Tutorial-hints**: korte tips op het juiste moment (eerste item, eerste boss klaar, eerste fusion, tas bijna vol).
+6. **Meldingen** (lokaal, geen server nodig): "offline-cap bereikt", "boss staat klaar", "tas vol". Maximaal 1–2 per dag, alles uit te zetten.
+7. **Save-veiligheid**: nu alleen in de browser. In de app: Capacitor Preferences, plus een back-upcode; later cloud-save (Google Play Games / iCloud).
+8. **Klokbescherming** voor offline-tijd en login rewards.
+
+**B. De diepte van het spel (M2–M4)**
+- Companions en party (Pip, Brom), de rest van akte 1 (zones 3–4 en de akte-boss, want Brom komt van die boss), de andere 6 Dreamknight-skills en 2 passieven.
+- Verzamelen + Forge (vult Materials en de Nightmare-kolom), Awaken + Echoes + Constellation, Droomdagboek, raids, akte 2.
+- **Starweaver en Moonhunter**: elk een volledige set art (onderdelen, poses, skill-iconen, effecten).
+
+**C. Terugkomen (retentie)**
+- Login rewards (§12).
+- Optioneel, nog te beslissen: kleine dagelijkse doelen ("Dream Tasks", bijv. 3 per dag), en prestaties via het Droomdagboek.
+
+**D. Release**
+- Definitieve naam, logo, app-icoon, store-teksten en -screenshots.
+- Privacybeleid, leeftijdsclassificatie; bij ads ook toestemming (AVG/GDPR).
+- Accounts: Google Play (eenmalig ~$25), Apple Developer (~$99 per jaar) en een Mac voor de iOS-build.
+- Eventueel crashmeldingen en anonieme statistieken (zodat we zien waar spelers afhaken).
+- Taal: alleen Engels, of ook Nederlands?
+
+---
+
+## 14. Roadmap
 
 | Mijlpaal | Inhoud |
 |---|---|
@@ -293,8 +351,19 @@ Optioneel idee: een kleine **eenmalige aankoop "Droomvanger"** die de ad-bonusse
 
 ---
 
+**Aanbevolen volgorde vanaf nu (dec 2026):**
+1. Startscherm, nieuw spel en settings (A1–A3), klein maar maakt er een app van.
+2. Akte 1 compleet: zones 3–4, akte-boss, Pip en Brom met de party-tab, de rest van de Dreamknight-skills.
+3. Android-APK met meldingen, geluid/muziek en save-veiligheid (A4–A8).
+4. Login rewards (§12): pas zinvol als er fragmenten en materialen zijn.
+5. Verzamelen + Forge, Awaken, de twee andere classes, raids, akte 2.
+
+---
+
 ## Open punten voor jou
-1. Werktitel **Droomlopers**: oké, of heb je een andere naam in gedachten?
-2. Klopt de sfeer van de zes aktes, of wil je er een vervangen?
-3. Begint de held in M1 als Droomridder (zodat we snel iets speelbaars hebben)? De class-keuze komt dan in M3.
-4. Mag ik beginnen met M1?
+1. **Naam** van de game (shortlist bovenaan).
+2. **Class-keuze**: bij de start, of zoals nu in het ontwerp rond level 5?
+3. **Geluid en muziek**: waar halen we die vandaan (AI-muziek, gratis pakketten, of iemand inhuren)?
+4. **Dream Tasks** (kleine dagelijkse doelen): ja of nee?
+5. **Taal**: alleen Engels, of ook Nederlands?
+6. **Rewarded ads**: wacht op jouw akkoord (§10).
