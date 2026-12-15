@@ -10,7 +10,7 @@ npx cap sync android
 echo "sdk.dir=$ANDROID_HOME" > android/local.properties
 # MIRROR=1 uses Google's copy of Maven Central (handy when Maven Central rate-limits you)
 INIT=()
-if [ "${MIRROR:-0}" = "1" ]; then INIT=(-I tools/maven-mirror.gradle); fi
+if [ "${MIRROR:-0}" = "1" ]; then INIT=(-I "$PWD/tools/maven-mirror.gradle"); fi
 (cd android && ./gradlew assembleDebug --no-daemon -q "${INIT[@]}")
 mkdir -p release
 cp android/app/build/outputs/apk/debug/app-debug.apk release/dreamwalkers-debug.apk
