@@ -27,6 +27,9 @@ export interface SaveState {
   xpBoostUntil: number; // Dream Tonic: +50% XP until this time
   fragments: Record<string, number>; // companion fragments, for companions that arrive later
   hints: string[]; // tutorial tips already shown
+  companions: Record<string, { level: number; xp: number }>; // companions that joined
+  party: string[]; // companions in the active party (XP and combat); the rest sit on the bench
+  worldVer: number; // 2 = act 1 has four dreams (Deeper Dreams moved to The Nightlight)
   created: number;
   totals: { kills: number; bosses: number };
 }
@@ -59,6 +62,9 @@ export function defaultState(): SaveState {
     xpBoostUntil: 0,
     fragments: {},
     hints: [],
+    companions: {},
+    party: [],
+    worldVer: 2,
     created: now,
     totals: { kills: 0, bosses: 0 },
   };
@@ -72,12 +78,24 @@ export function loadState(): SaveState {
     if (parsed?.v !== 1) return defaultState();
     const { autoAdvance: _old, ...rest } = parsed; // bosses are always manual now
     if (rest.introDone === undefined) rest.introDone = true; // saves from before the start screen are already playing
-    const s = { ...defaultState(), ...rest };
-    s.maxDepth = Math.max(s.maxDepth, s.depth);
-    return s;
+    return migrate({ ...defaultState(), ...rest, worldVer: rest.worldVer });
   } catch {
     return defaultState();
   }
+}
+
+/** Brings older saves up to date with the current world. */
+function migrate(s: SaveState): SaveState {
+  s.maxDepth = Math.max(s.maxDepth, s.depth);
+  if (!s.worldVer) {
+    // Deeper Dreams used to be in Peppermint Woods; now Toy Attic and The Nightlight come first.
+    // Anyone who went deeper there has beaten Queen Gumdrop, so the Toy Attic opens for them.
+    if (s.maxDepth > 0) s.maxZone = Math.max(s.maxZone, 2);
+    s.depth = 0;
+    s.maxDepth = 0;
+    s.worldVer = 2;
+  }
+  return s;
 }
 
 /** A started game is stored on this device. */
@@ -119,7 +137,7 @@ export function importCode(code: string): SaveState | null {
     if (!t.startsWith('DW1:')) return null;
     const parsed = JSON.parse(decodeURIComponent(escape(atob(t.slice(4)))));
     if (parsed?.v !== 1 || typeof parsed.level !== 'number' || !Array.isArray(parsed.items)) return null;
-    return { ...defaultState(), ...parsed };
+    return migrate({ ...defaultState(), ...parsed, worldVer: parsed.worldVer });
   } catch {
     return null;
   }

@@ -40,7 +40,7 @@ Sfeer: kussens, snoep, speelgoed. Felle pastelkleuren. Tutorial-akte.
 |---|---|---|
 | 1. Kussenvelden | stuiterende pluisjes, sokpoppen | **Opperpluis**, een enorme stofbol |
 | 2. Zuurstokbos | gummybeertjes, dropslangen | **Koningin Kauwgom**, kleeft aan alles |
-| 3. Speelgoedzolder | blikken soldaatjes, opwindmuizen | **Generaal Tinnebak** |
+| 3. Speelgoedzolder | blikken soldaatjes, opwindmuizen | **Generaal Tinnebak** (in het spel: General Tinbucket) |
 | 4. Het Nachtlampje | schaduwhandjes, kastmonsters | **AKTE-BOSS: Brom, de Losgetornde Beer**, een knuffel die eng werd. *Na de overwinning: companion (tank).* |
 
 ### Akte 2 — De droom van de Oude Visser *(Sterrenzee)*
@@ -149,6 +149,14 @@ Jij (de speler) beslist: gear, skills, party, smeden, raids
 | ★ | Lumen, the Fallen Star | Healer | zeldzaam: raid-fragmenten | herrijst de party 1× per gevecht |
 | ★ | Grumble, the Snoring Mountain | Tank | zeldzaam: fragmenten van akte-bosses | vangt boss-klappen op |
 | ★ | Dustin, the Sandman's Apprentice | Summoner | zeldzaam: fragmenten uit lange raids | +1 uur max. offline-tijd |
+
+**Uitgewerkt in de build (m2-foundations), getallen voorlopig:**
+- **Pip** komt vrij als je Queen Gumdrop voor het eerst verslaat (ze hield Pip vast in haar suiker). Skills: *Soft Glow* (elke 6 s heal, 6% max HP +0,2% per level, max 15%) en *Lullaby* (elke 14 s worden alle vijanden 4 s traag). Bonus: +10% Dreamdust en XP offline.
+- **Brom** sluit zich aan na de eerste overwinning op de akte-boss. Skills: *Paw Swipe* (elke 1,8 s, 30% van de heldaanval +1% per level, max 90%) en *Stitch Shield* (elke 9 s vangt hij de volgende vijandelijke klap op). Bonus: party −15% schade.
+- Companions krijgen dezelfde XP als de held zolang ze in de party zitten, maar worden nooit hoger dan het heldlevel. Op de bank: geen XP en ze vechten niet mee.
+- Party-tab: per companion level, skills en bonus, met een knop om ze in de party of op de bank te zetten. Er zijn 3 slots; elke companion opent er één.
+- Dreamknight: *Aegis of Waking* (Lv 10, schild van 15% max HP, elke 14 s), *Vigil's Rhythm* (elke 5e slag crit, +5% critschade per rang) en *Dreamdrinker* (1% max HP heal per kill per rang) zijn nu speelbaar.
+- De Deeper Dreams zitten nu in The Nightlight (de laatste zone van akte 1). Wie al dieper was in Peppermint Woods, krijgt Toy Attic open en Pip erbij.
 
 ### Uitrusting
 - **5 gear-slots** per personage (held én companions): wapen, helm, harnas, schoenen, talisman.

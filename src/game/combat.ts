@@ -1,5 +1,6 @@
 import { B } from '../data/balance';
 import { MonsterDef } from '../data/zones';
+import { COMPANION_TUNING as CT, companionDef } from '../data/companions';
 import { Emitter } from './emitter';
 import { BossKind, GameModel } from './model';
 
@@ -21,7 +22,7 @@ export type Phase = 'travel' | 'fight' | 'dead';
 /**
  * Live auto-battle. Pure logic: positions are numbers, the scene only draws them.
  * Events: spawn, death, damage, heroAttack, enemyAttack, skill, heroHit, heroDeath,
- * respawn, clear, bossStart, bossWin, bossFail.
+ * respawn, clear, bossStart, bossWin, bossFail, shield, heal, blocked, companion.
  */
 export class Combat extends Emitter {
   phase: Phase = 'travel';
@@ -40,6 +41,12 @@ export class Combat extends Emitter {
   scrollSpeed = 0;
   private scroll = 0;
   private pending: { t: number; fn: () => void }[] = [];
+  /** Aegis of Waking: damage still absorbed before HP is lost. */
+  shield = 0;
+  /** Brom's Stitch Shield is up: he takes the next enemy hit. */
+  guard = false;
+  private compTimers: Record<string, number> = {};
+  private autoCount = 0;
   private uid = 1;
 
   /** Where the front enemy stops: its edge just overlapping the hero's front. */
@@ -95,6 +102,72 @@ export class Combat extends Emitter {
     this.pending = [];
     this.phase = 'travel';
     this.phaseTimer = B.world.travelTime;
+  }
+
+  private heal(amount: number, source: string): void {
+    const max = this.m.stats.maxHp;
+    const real = Math.min(amount, max - this.heroHp);
+    if (real <= 0) return;
+    this.heroHp += real;
+    this.emit('heal', { amount: real, source });
+  }
+
+  /** Companion timer: true when the skill fires now. */
+  private ready(key: string, cd: number, dt: number): boolean {
+    if (this.compTimers[key] === undefined) this.compTimers[key] = cd * 0.5;
+    this.compTimers[key] -= dt;
+    if (this.compTimers[key] > 0) return false;
+    this.compTimers[key] = cd;
+    return true;
+  }
+
+  /** Companions act during fights: Pip heals and soothes, Brom swipes and guards. */
+  private companions(dt: number, inRange: boolean): void {
+    const m = this.m;
+    const pip = companionDef('pip')!;
+    const brom = companionDef('brom')!;
+    if (m.pipHeal() > 0) {
+      if (this.heroHp < m.stats.maxHp && this.ready('pip0', pip.skills[0].cd, dt)) {
+        this.emit('companion', { id: 'pip', skill: 0 });
+        this.heal(m.stats.maxHp * m.pipHeal(), 'pip');
+      }
+      if (inRange && this.enemies.length && this.ready('pip1', pip.skills[1].cd, dt)) {
+        this.emit('companion', { id: 'pip', skill: 1 });
+        for (const e of this.enemies) e.slowUntil = Math.max(e.slowUntil, this.time + CT.lullabySeconds);
+      }
+    }
+    if (m.bromAtk() > 0) {
+      if (inRange && this.ready('brom0', brom.skills[0].cd, dt)) {
+        this.emit('companion', { id: 'brom', skill: 0 });
+        this.later(0.15, () => this.enemies[0] && this.hit(this.enemies[0], m.stats.atk * m.bromAtk(), 'brom'));
+      }
+      if (!this.guard && inRange && this.ready('brom1', brom.skills[1].cd, dt)) {
+        this.guard = true;
+        this.emit('companion', { id: 'brom', skill: 1 });
+      }
+    }
+  }
+
+  /** An enemy blow lands: Brom's guard, then the Aegis shield, then HP. */
+  private heroTakes(atk: number): void {
+    if (this.guard) {
+      this.guard = false;
+      this.emit('blocked', 'brom');
+      return;
+    }
+    let dmg = atk * this.m.damageTakenMult();
+    if (this.shield > 0) {
+      const absorbed = Math.min(this.shield, dmg);
+      this.shield -= absorbed;
+      dmg -= absorbed;
+      if (dmg <= 0) {
+        this.emit('blocked', 'aegis');
+        return;
+      }
+    }
+    this.heroHp -= dmg;
+    this.emit('heroHit', dmg);
+    if (this.heroHp <= 0) this.heroDie();
   }
 
   update(dt: number): void {
@@ -159,14 +232,22 @@ export class Combat extends Emitter {
       if (this.heroAtkTimer <= 0) {
         this.heroAtkTimer = st.interval;
         this.emit('heroAttack');
+        // Vigil's Rhythm: every 5th swing is a guaranteed critical hit
+        this.autoCount++;
+        const sure = this.m.rank('vigils_rhythm') > 0 && this.autoCount % 5 === 0;
         // damage lands when the sword does, on whoever is in front by then
-        this.later(w.hitDelay, () => this.enemies[0] && this.hit(this.enemies[0], st.atk, 'attack'));
+        this.later(w.hitDelay, () => this.enemies[0] && this.hit(this.enemies[0], st.atk, 'attack', sure));
       }
 
       for (const sk of this.m.activeSkills()) {
         if (this.skillTimers[sk.def.id] > 0 || !this.enemies.length) continue;
         this.skillTimers[sk.def.id] = sk.cd;
         this.emit('skill', sk.def.id);
+        if (sk.def.shield) {
+          this.shield = st.maxHp * sk.mult;
+          this.emit('shield', this.shield);
+          continue;
+        }
         const dmg = st.atk * sk.mult;
         if (sk.def.aoe) {
           for (const e of [...this.enemies]) {
@@ -186,14 +267,12 @@ export class Combat extends Emitter {
           attacker.atkTimer = B.monster.interval;
           this.emit('enemyAttack', attacker);
           this.later(w.enemyHitDelay, () => {
-            if (!this.enemies.includes(attacker)) return;
-            this.heroHp -= attacker.atk;
-            this.emit('heroHit', attacker.atk);
-            if (this.heroHp <= 0) this.heroDie();
+            if (this.enemies.includes(attacker)) this.heroTakes(attacker.atk);
           });
         }
       }
     }
+    if (this.phase === 'fight') this.companions(dt, inRange);
 
     if (this.bossFight && this.phase === 'fight') {
       this.bossTimeLeft -= dt;
@@ -252,10 +331,10 @@ export class Combat extends Emitter {
     this.emit('spawn', e);
   }
 
-  private hit(e: Enemy, base: number, source: string): void {
+  private hit(e: Enemy, base: number, source: string, sureCrit = false): void {
     if (!this.enemies.includes(e)) return;
     const st = this.m.stats;
-    const crit = Math.random() < st.crit;
+    const crit = sureCrit || Math.random() < st.crit;
     const dmg = base * (crit ? st.critMult : 1) * (0.92 + Math.random() * 0.16);
     e.hp -= dmg;
     this.emit('damage', { enemy: e, amount: dmg, crit, source });
@@ -265,6 +344,8 @@ export class Combat extends Emitter {
   private kill(e: Enemy): void {
     this.enemies = this.enemies.filter((x) => x !== e);
     this.emit('death', e);
+    const drink = this.m.passive('dreamdrinker');
+    if (drink > 0) this.heal(this.m.stats.maxHp * drink, 'dreamdrinker');
     if (e.boss) {
       this.endBoss(true);
     } else {
@@ -289,6 +370,8 @@ export class Combat extends Emitter {
 
   private heroDie(): void {
     this.phase = 'dead';
+    this.shield = 0;
+    this.guard = false;
     this.pending = [];
     this.phaseTimer = B.world.respawnTime;
     this.emit('heroDeath');

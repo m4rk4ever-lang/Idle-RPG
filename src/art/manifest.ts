@@ -19,6 +19,16 @@ export const STRIPS: StripDef[] = [
 export const IMAGES: Record<string, string> = {
   mon_licorice_snake: 'art/monsters/licorice_snake.png',
   mon_queen_gumdrop: 'art/monsters/queen_gumdrop.png',
+  // act 1, zones 3–4 (art prompts N and P); placeholders are drawn until these exist
+  mon_tin_soldier: 'art/monsters/tin_soldier.png',
+  mon_windup_mouse: 'art/monsters/windup_mouse.png',
+  mon_general_tinbucket: 'art/monsters/general_tinbucket.png',
+  mon_shadow_hand: 'art/monsters/shadow_hand.png',
+  mon_closet_monster: 'art/monsters/closet_monster.png',
+  mon_brom: 'art/monsters/brom_boss.png',
+  // companions, side view facing right (art prompts Q and R)
+  comp_pip: 'art/companions/pip.png',
+  comp_brom: 'art/companions/brom.png',
   fx_slash: 'art/fx/slash.png',
   fx_wave: 'art/fx/wave.png',
   fx_hit: 'art/fx/hit.png',
@@ -26,6 +36,22 @@ export const IMAGES: Record<string, string> = {
   fx_poof: 'art/fx/poof.png',
   fx_levelup: 'art/fx/levelup.png',
 };
+
+/**
+ * Art that is planned but not delivered yet: not requested from the server (no 404s);
+ * the scene draws a placeholder instead. Remove a key here once its file is in public/art.
+ */
+export const ART_PENDING = new Set<string>([
+  'mon_tin_soldier',
+  'mon_windup_mouse',
+  'mon_general_tinbucket',
+  'mon_shadow_hand',
+  'mon_closet_monster',
+  'mon_brom',
+  'comp_pip',
+  'comp_brom',
+  ...['toy_attic', 'the_nightlight'].flatMap((z) => ['sky', 'far', 'mid', 'ground'].map((l) => `bg_${z}_${l}`)),
+]);
 
 export const BG_LAYERS = ['sky', 'far', 'mid', 'ground'] as const;
 export const bgKey = (zoneId: string, layer: string) => `bg_${zoneId}_${layer}`;
@@ -48,4 +74,6 @@ export const UI_ICONS = {
   armor: 'art/icons/armor.png',
   boots: 'art/icons/boots.png',
   charm: 'art/icons/charm.png',
+  // add when the art arrives (prompts S and U): skill_aegis_of_waking, passive_vigils_rhythm,
+  // passive_dreamdrinker, companions/pip_portrait, companions/brom_portrait
 };

@@ -41,4 +41,6 @@ Upload bij **elke** prompt de **style guide** als referentie, plus wat er per pr
 | 22 | Achtergronden in hogere resolutie | **Z** |
 | 23 | Logo mét tekst | **I** (variant), zodra de naam vastligt |
 
+**Bestandsnamen die het spel al verwacht (fase 2):** `monsters/tin_soldier`, `windup_mouse`, `general_tinbucket`, `shadow_hand`, `closet_monster`, `brom_boss` en `companions/pip`, `companions/brom` (zijaanzicht naar rechts). Tot die er zijn, tekent het spel eenvoudige vormen.
+
 Tip: blijf werken vanuit dezelfde style guide als referentie, en houd voor poses altijd **strikt zijaanzicht, effen witte achtergrond, één rij, zelfde grondlijn**. Dan kan Claude ze automatisch uitknippen.

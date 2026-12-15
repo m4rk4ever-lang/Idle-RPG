@@ -10,8 +10,9 @@ import { fmt, formatDuration } from '../game/time';
 import { MOON_DAYS, claimMoon, isBlueMoonNext, moonReady, todayIndex } from '../game/moon';
 import { play } from '../game/sfx';
 import { openSettings } from './start';
+import { COMPANIONS, CompanionDef } from '../data/companions';
 
-type Tab = 'hero' | 'gear' | 'dreams';
+type Tab = 'hero' | 'gear' | 'party' | 'dreams';
 type GearCat = 'weapon' | 'armour' | 'charm' | 'material';
 const CATS: { id: GearCat; name: string; slots: SlotId[] }[] = [
   { id: 'weapon', name: 'Weapons', slots: ['weapon'] },
@@ -119,7 +120,7 @@ export class Ui {
     this.dirty = false;
     const panel = $('#panel');
     this.renderSheet();
-    const html = this.tab === 'hero' ? this.heroTab() : this.tab === 'gear' ? this.gearTab() : this.dreamsTab();
+    const html = this.tab === 'hero' ? this.heroTab() : this.tab === 'gear' ? this.gearTab() : this.tab === 'party' ? this.partyTab() : this.dreamsTab();
     if (!force && html === this.lastHtml) return; // nothing visible changed: skip the DOM rebuild
     this.lastHtml = html;
     const scroll = panel.scrollTop;
@@ -146,7 +147,7 @@ export class Ui {
         <div class="skill-ico">${iconSrc ? icon(iconSrc) : ''}</div>
         <div class="grow"><b>${d.name}</b> <span class="pill">Rank ${rank}</span>
           <small>${d.desc}</small>
-          <small class="muted">${pct(sk.mult).replace('.0', '')} damage · every ${sk.cd.toFixed(1)}s${d.aoe ? ' · hits all' : ''}</small></div>
+          <small class="muted">${d.shield ? `shield of ${pct(sk.mult).replace('.0', '')} max HP` : `${pct(sk.mult).replace('.0', '')} damage`} · every ${sk.cd.toFixed(1)}s${d.aoe ? ' · hits all' : ''}</small></div>
         <button class="btn small" data-act="rank" data-id="${d.id}" ${m.skillPoints > 0 && rank < B.skills.maxRank ? '' : 'disabled'}>+</button></div>`;
     }).join('');
     const passives = DREAMKNIGHT_PASSIVES.map((p) => {
@@ -342,6 +343,45 @@ export class Ui {
     </div>`;
   }
 
+  private partyTab(): string {
+    const m = this.m;
+    const slots = m.partySlots;
+    const used = m.s.party.length;
+    const card = (d: CompanionDef) => {
+      const iconSrc = (UI_ICONS as Record<string, string>)[d.id];
+      const portrait = `<div class="portrait" style="--c:#${d.color.toString(16).padStart(6, '0')}">${iconSrc ? icon(iconSrc) : `<span>${d.name[0]}</span>`}</div>`;
+      if (!m.hasCompanion(d.id)) {
+        return `<div class="card companion locked">${portrait}
+          <div class="grow"><b>${d.name}, ${d.title}</b> <span class="pill">${d.role}</span>
+          <small class="muted">🔒 ${d.how}</small></div></div>`;
+      }
+      const c = m.s.companions[d.id];
+      const inP = m.inParty(d.id);
+      const extra =
+        d.id === 'pip'
+          ? `Soft Glow heals ${pct(m.inParty('pip') ? m.pipHeal() : 0).replace('.0', '')} max HP`
+          : `Paw Swipe deals ${pct(m.inParty('brom') ? m.bromAtk() : 0).replace('.0', '')} of your attack`;
+      return `<div class="card companion ${inP ? 'in' : ''}">${portrait}
+        <div class="grow"><b>${d.name}, ${d.title}</b> <span class="pill">${d.role}</span> <span class="pill">Lv ${c.level}</span>
+          <div class="bar xp small-bar"><div style="width:${c.level >= m.s.level ? 100 : Math.min(100, (c.xp / m.xpToNext(c.level)) * 100)}%"></div></div>
+          <ul class="comp-skills">${d.skills.map((k) => `<li><b>${k.name}</b> · ${k.desc} <span class="muted">(${k.cd}s)</span></li>`).join('')}
+          <li class="bonus">★ ${d.bonus}</li></ul>
+          <small class="muted">${inP ? extra + ' · earns XP with you' : 'On the bench: no XP, does not fight'}${c.level >= m.s.level ? ' · level capped at your hero level' : ''}</small>
+        </div>
+        <button class="btn small ${inP ? 'ghost' : ''}" data-act="party" data-id="${d.id}" ${!inP && used >= slots ? 'disabled' : ''}>${inP ? 'Bench' : 'Join'}</button></div>`;
+    };
+    const slotDots = [0, 1, 2]
+      .map((i) => `<span class="slot-dot ${i < used ? 'on' : i < slots ? 'open' : ''}">${i < slots ? (i < used ? '●' : '○') : '🔒'}</span>`)
+      .join('');
+    return `
+      <section class="card">
+        <div class="row between"><h2>Party</h2><div class="row gap">${slotDots}</div></div>
+        <small class="muted">Your hero plus up to 3 companions. Healed nightmares join you; each one opens a party slot. Companions fight on their own and grow with you.</small>
+      </section>
+      ${COMPANIONS.map(card).join('')}
+      <p class="muted hint">12 more companions arrive with the next acts. Gear for companions comes with the Forge.</p>`;
+  }
+
   private dreamsTab(): string {
     const m = this.m;
     const s = m.s;
@@ -360,7 +400,7 @@ export class Ui {
           : '';
       return `<div class="card zone ${locked ? 'locked' : ''} ${here ? 'here' : ''}">
         <div class="grow"><b>${z.name}</b><small>Act ${z.act} · ${z.actName} · monster level ${lvl}</small>
-        <small class="muted">Boss: ${z.boss.name} ${status ? '· ' + status : ''}</small>${depthPicker}</div>
+        <small class="muted">${z.actBoss ? 'Act boss' : 'Boss'}: ${z.boss.name} ${status ? '· ' + status : ''}</small>${depthPicker}</div>
         ${!locked && !here ? `<button class="btn small" data-act="travel" data-zone="${i}">Travel</button>` : ''}</div>`;
     }).join('');
 
@@ -388,7 +428,7 @@ export class Ui {
       <section class="card boss-card">${bossCard}</section>
       <h3 class="section-title">Choose your dream · Act 1 · The Child's Dream</h3>
       ${cards}
-      <p class="muted hint">More dreams arrive in the next build. Each boss win in Peppermint Woods opens a <b>Deeper Dream</b>: stronger monsters, better loot. You choose when to go deeper.</p>
+      <p class="muted hint">Act 2 arrives in a later build. Each win against Brom in The Nightlight opens a <b>Deeper Dream</b>: stronger monsters, better loot. You choose when to go deeper.</p>
       ${debug}`;
   }
 
@@ -398,6 +438,9 @@ export class Ui {
     const m = this.m;
     const id = el.dataset.id ?? '';
     switch (el.dataset.act) {
+      case 'party':
+        m.setInParty(id, !m.inParty(id));
+        break;
       case 'rank':
         m.addRank(id);
         break;
@@ -505,6 +548,8 @@ export class Ui {
       ['skill_point', m.skillPoints > 0, 'You have a skill point. Spend it in Hero to make a skill stronger.'],
       ['boss_ready', m.bossReady, 'The boss is ready. Tap “Challenge!” when you feel strong enough.'],
       ['fusion', m.s.items.some((i) => !m.isEquipped(i) && m.canFuse(i)), 'Three of a kind! In Gear you can fuse them into one item of a higher tier.'],
+      ['pip', m.hasCompanion('pip'), 'Pip joined your party! The little nightlight heals you in fights. Meet Pip in the Party tab.'],
+      ['brom', m.hasCompanion('brom'), 'Brom is healed and joins as your tank: he swipes, guards and softens every blow. See Party.'],
       ['new_dream', m.newDreamWaiting && m.atFrontier === false, 'A new dream is open. Tap “Travel →” whenever you are ready.'],
     ];
     for (const [id, ok, text] of want) {

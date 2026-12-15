@@ -2,6 +2,23 @@ import { B } from '../data/balance';
 import { GameModel, Report, emptyReport } from './model';
 import { Combat } from './combat';
 import { isSleepAbsence } from './time';
+import { companionDef } from '../data/companions';
+
+/** HP the hero gets back per second of fighting: regen, Pip, the Aegis shield. */
+function sustain(m: GameModel): number {
+  const st = m.stats;
+  let hps = st.maxHp * B.hero.regenFight;
+  hps += (st.maxHp * m.pipHeal()) / companionDef('pip')!.skills[0].cd;
+  for (const sk of m.activeSkills()) if (sk.def.shield) hps += (st.maxHp * sk.mult) / sk.cd;
+  return hps;
+}
+
+/** Damage per second one enemy deals to the party, after Brom's bonus and his Stitch Shield. */
+function incoming(m: GameModel, atk: number): number {
+  let perSec = (atk / B.monster.interval) * m.damageTakenMult();
+  if (m.bromAtk() > 0) perSec -= (atk * m.damageTakenMult()) / companionDef('brom')!.skills[1].cd;
+  return Math.max(0, perSec);
+}
 
 export interface OfflineResult {
   report: Report;
@@ -16,10 +33,14 @@ export interface OfflineResult {
 function dps(m: GameModel, group: number) {
   const st = m.stats;
   const critFactor = 1 + st.crit * (st.critMult - 1);
-  const auto = (st.atk * critFactor) / st.interval;
-  let single = auto;
-  let groupDps = auto;
+  // Vigil's Rhythm: one swing in five is a sure crit
+  const autoCrit = m.rank('vigils_rhythm') > 0 ? (critFactor * 4 + st.critMult) / 5 : critFactor;
+  const auto = (st.atk * autoCrit) / st.interval;
+  const brom = (st.atk * m.bromAtk() * critFactor) / companionDef('brom')!.skills[0].cd;
+  let single = auto + brom;
+  let groupDps = auto + brom;
   for (const sk of m.activeSkills()) {
+    if (sk.def.shield) continue;
     const d = (st.atk * sk.mult * critFactor) / sk.cd;
     single += d;
     groupDps += sk.def.aoe ? d * group : d;
@@ -37,8 +58,8 @@ export function killRate(m: GameModel): number {
   const fightTime = (avgHp * group) / groupDps;
   const walkIn = Combat.approachTime(zone.monsters);
   let cycle = fightTime + walkIn + B.world.travelTime;
-  const dmgTaken = (avgAtk / B.monster.interval) * fightTime;
-  const regen = m.stats.maxHp * B.hero.regenFight * fightTime;
+  const dmgTaken = incoming(m, avgAtk) * fightTime;
+  const regen = sustain(m) * fightTime + m.stats.maxHp * m.passive('dreamdrinker') * group;
   const net = dmgTaken - regen;
   if (net > m.stats.maxHp) {
     // the hero dies regularly: only part of each group gets killed, plus respawn time
@@ -54,7 +75,7 @@ export function bossWinnable(m: GameModel): boolean {
   const { single } = dps(m, 1);
   const ttk = boss.hp / single;
   if (ttk > B.boss.timer) return false;
-  const taken = (boss.atk / B.monster.interval) * ttk - m.stats.maxHp * B.hero.regenFight * ttk;
+  const taken = incoming(m, boss.atk) * ttk - sustain(m) * ttk;
   return taken < m.stats.maxHp;
 }
 
@@ -66,6 +87,7 @@ export function simulateOffline(m: GameModel, start: number, end: number): Offli
   const awaySeconds = Math.max(0, (end - start) / 1000);
   const capHours = B.offline.capHours + m.s.capBonusHours;
   m.s.capBonusHours = 0; // an Extra Pillow lasts for one absence
+  m.rewardMult = m.offlineMult(); // Pip's bonus
   const cap = capHours * 3600;
   const seconds = Math.min(awaySeconds, cap);
   const report = emptyReport();
@@ -92,6 +114,7 @@ export function simulateOffline(m: GameModel, start: number, end: number): Offli
     }
   }
   m.simTime = null;
+  m.rewardMult = 1;
   // offline drops are added silently by onKill; make sure equipped stats are current
   m.recalc();
   return {

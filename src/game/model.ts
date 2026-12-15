@@ -1,5 +1,6 @@
 import { B, FUSION_COUNT, FUSION_MAX, RARITY_ORDER, SlotId } from '../data/balance';
 import { DREAMKNIGHT_PASSIVES, DREAMKNIGHT_SKILLS, ActiveSkillDef } from '../data/skills';
+import { COMPANIONS, COMPANION_TUNING as CT, companionDef } from '../data/companions';
 import { LAST_ZONE, MonsterDef, ZONES, ZoneDef, monsterLevel, monsterStats } from '../data/zones';
 import { Emitter } from './emitter';
 import { Item, collectKey, itemStats, makeItem, nextRarity, overflowDust, upgradeCost, newId, qty, stackKey } from './items';
@@ -56,6 +57,10 @@ export class GameModel extends Emitter {
     super();
     this.normalizeBag(); // older saves kept every duplicate as its own item
     for (const it of this.s.items) this.collect(it); // older saves had no collection yet
+    // companions rescued by bosses that were beaten before companions existed
+    ZONES.forEach((z, i) => {
+      if (z.rescues && (i < this.s.maxZone || (i === LAST_ZONE && this.s.maxDepth > 0))) this.joinCompanion(z.rescues, true);
+    });
     this.recalc();
   }
 
@@ -149,7 +154,93 @@ export class GameModel extends Emitter {
     }
     const plate = DREAMKNIGHT_PASSIVES[0];
     hp *= 1 + plate.perRank * this.rank(plate.id);
-    this.stats = { maxHp: hp, atk, interval: h.interval, crit: Math.min(crit, h.maxCrit), critMult: h.critMult };
+    const critMult = h.critMult + this.passive('vigils_rhythm');
+    this.stats = { maxHp: hp, atk, interval: h.interval, crit: Math.min(crit, h.maxCrit), critMult };
+  }
+
+  /** Total effect of a passive (perRank × rank), 0 when it has no ranks. */
+  passive(id: string): number {
+    const p = DREAMKNIGHT_PASSIVES.find((x) => x.id === id);
+    return p && p.implemented ? p.perRank * this.rank(id) : 0;
+  }
+
+  // ---------- companions ----------
+
+  hasCompanion(id: string): boolean {
+    return !!this.s.companions[id];
+  }
+
+  inParty(id: string): boolean {
+    return this.s.party.includes(id);
+  }
+
+  /** Slots open with the companions themselves (Pip opens the first, Brom the second). */
+  get partySlots(): number {
+    return Math.min(3, Object.keys(this.s.companions).length);
+  }
+
+  companionLevel(id: string): number {
+    return this.s.companions[id]?.level ?? 0;
+  }
+
+  joinCompanion(id: string, silent = false): void {
+    if (this.hasCompanion(id) || !companionDef(id)) return;
+    this.s.companions[id] = { level: 1, xp: 0 };
+    if (this.s.party.length < this.partySlots) this.s.party.push(id);
+    if (!silent) this.emit('companionJoined', id);
+    this.emit('changed');
+  }
+
+  setInParty(id: string, on: boolean): void {
+    if (!this.hasCompanion(id)) return;
+    if (!on) this.s.party = this.s.party.filter((p) => p !== id);
+    else if (!this.inParty(id) && this.s.party.length < this.partySlots) this.s.party.push(id);
+    this.emit('changed');
+  }
+
+  /** Active party companion's level, 0 when not in the party. */
+  private active(id: string): number {
+    return this.inParty(id) ? this.companionLevel(id) : 0;
+  }
+
+  /** Soft Glow: share of the hero's max HP healed per cast. */
+  pipHeal(): number {
+    const l = this.active('pip');
+    return l ? Math.min(CT.pipHealMax, CT.pipHealBase + CT.pipHealPerLevel * (l - 1)) : 0;
+  }
+
+  /** Paw Swipe: share of the hero's attack. */
+  bromAtk(): number {
+    const l = this.active('brom');
+    return l ? Math.min(CT.bromAtkMax, CT.bromAtkBase + CT.bromAtkPerLevel * (l - 1)) : 0;
+  }
+
+  /** Damage the party takes (Brom's bonus). */
+  damageTakenMult(): number {
+    return this.active('brom') ? CT.bromDamageTaken : 1;
+  }
+
+  /** Pip's bonus: more Dreamdust and XP while away. */
+  offlineMult(): number {
+    return this.active('pip') ? CT.pipOfflineBonus : 1;
+  }
+
+  private companionXp(amount: number): void {
+    for (const id of this.s.party) {
+      const c = this.s.companions[id];
+      if (!c || c.level >= this.s.level) continue; // companions never outgrow the hero
+      c.xp += amount;
+      while (c.level < this.s.level && c.xp >= this.xpToNext(c.level)) {
+        c.xp -= this.xpToNext(c.level);
+        c.level++;
+        this.emit('companionLevel', { id, level: c.level });
+      }
+      if (c.level >= this.s.level) c.xp = 0;
+    }
+  }
+
+  get companions() {
+    return COMPANIONS;
   }
 
   // ---------- rewards ----------
@@ -164,8 +255,12 @@ export class GameModel extends Emitter {
     return this.clock() < this.s.xpBoostUntil ? 1.5 : 1;
   }
 
+  /** Reward multiplier for kills; the offline simulation raises it for Pip's bonus. */
+  rewardMult = 1;
+
   gainXp(amount: number, report?: Report): void {
     amount *= this.xpMult();
+    this.companionXp(amount);
     this.s.xp += amount;
     if (report) report.xp += amount;
     let leveled = false;
@@ -233,8 +328,8 @@ export class GameModel extends Emitter {
     this.s.totals.kills++;
     if (this.atFrontier) this.s.kills = Math.min(this.bossKillsNeeded, this.s.kills + 1);
     if (this.s.grindBoss) this.s.grindKills++;
-    this.gainXp(m.xp, report);
-    this.addDust(m.dust, report);
+    this.gainXp(m.xp * this.rewardMult, report);
+    this.addDust(m.dust * this.rewardMult, report);
     if (report) report.kills++;
     if (Math.random() < B.gear.dropChance) {
       const it = makeItem(this.monsterLevel, this.s.zoneIndex, false);
@@ -279,6 +374,7 @@ export class GameModel extends Emitter {
     }
     this.s.kills = 0;
     this.s.pendingBoss = false;
+    if (this.zone.rescues) this.joinCompanion(this.zone.rescues);
     if (this.s.zoneIndex < LAST_ZONE) {
       // the next dream opens, but the player travels there themselves
       this.s.maxZone = Math.max(this.s.maxZone, this.s.zoneIndex + 1);

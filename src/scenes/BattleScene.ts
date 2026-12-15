@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
 import { B } from '../data/balance';
 import { ZONES, MonsterDef } from '../data/zones';
-import { BG_LAYERS, HERO_FRAMES, IMAGES, MON_FRAMES, STRIPS, bgKey, bgUrl } from '../art/manifest';
+import { ART_PENDING, BG_LAYERS, HERO_FRAMES, IMAGES, MON_FRAMES, STRIPS, bgKey, bgUrl } from '../art/manifest';
 import { Combat, Enemy } from '../game/combat';
 import { GameModel } from '../game/model';
 import { fmt } from '../game/time';
 import { play } from '../game/sfx';
 import { settings } from '../game/settings';
+import { companionDef } from '../data/companions';
 
 export const VIEW_W = 720;
 export const VIEW_H = 460;
@@ -42,6 +43,9 @@ export class BattleScene extends Phaser.Scene {
   private bossBar!: Phaser.GameObjects.Graphics;
   private bossTime!: Phaser.GameObjects.Text;
   private shownZone = -1;
+  private comps = new Map<string, Phaser.GameObjects.Image>();
+  private compBusy = new Set<string>();
+  private aegis!: Phaser.GameObjects.Ellipse;
 
   constructor() {
     super('battle');
@@ -53,9 +57,10 @@ export class BattleScene extends Phaser.Scene {
   }
 
   preload() {
-    for (const s of STRIPS) this.load.image(s.key, s.url);
-    for (const [k, url] of Object.entries(IMAGES)) this.load.image(k, url);
-    for (const z of ZONES) for (const l of BG_LAYERS) this.load.image(bgKey(z.id, l), bgUrl(z.id, l));
+    const load = (key: string, url: string) => !ART_PENDING.has(key) && this.load.image(key, url);
+    for (const s of STRIPS) load(s.key, s.url);
+    for (const [k, url] of Object.entries(IMAGES)) load(k, url);
+    for (const z of ZONES) for (const l of BG_LAYERS) load(bgKey(z.id, l), bgUrl(z.id, l));
     this.load.on('loaderror', (f: Phaser.Loader.File) => console.warn('missing art, using placeholder:', f.key));
   }
 
@@ -89,6 +94,20 @@ export class BattleScene extends Phaser.Scene {
       this.heroHurt();
     });
     c.on('heroDeath', () => this.heroDeath());
+    c.on('companion', (d: { id: string; skill: number }) => this.companionAct(d));
+    c.on('heal', (d: { amount: number; source: string }) => {
+      if (d.amount >= this.m.stats.maxHp * 0.02) this.floatText(B.world.heroX - 30, GROUND_Y - HERO_H - 4, `+${fmt(d.amount)}`, '#8ff0b4', 22);
+    });
+    c.on('blocked', (by: string) => {
+      this.floatText(B.world.heroX + 30, GROUND_Y - HERO_H + 10, by === 'brom' ? 'Brom blocks!' : 'Absorbed', '#bfe6ff', 20);
+      if (by === 'brom') this.comps.get('brom')?.clearTint();
+    });
+    c.on('shield', () => this.fx('fx_wave', B.world.heroX, GROUND_Y - HERO_H / 2, 0.5, 400));
+    this.m.on('companionJoined', (id: string) => {
+      const def = companionDef(id)!;
+      play('gift');
+      this.time.delayedCall(3600, () => this.banner(`${def.name} joins your party!`, '#ffe9a3'));
+    });
     c.on('respawn', () => this.heroRespawn());
     c.on('clear', () => this.clearEnemies());
     c.on('bossStart', (def: MonsterDef) => {
@@ -133,13 +152,27 @@ export class BattleScene extends Phaser.Scene {
     for (const z of ZONES) {
       for (const d of [...z.monsters, z.boss]) {
         mk(`mon_${d.id}`, d.w, d.h, () => {
-          g.fillStyle(d.color).fillRoundedRect(0, 0, d.w, d.h, Math.min(d.w, d.h) / 2.2);
-          g.fillStyle(0x22143b).fillCircle(d.w * 0.25, d.h * 0.35, 4).fillCircle(d.w * 0.45, d.h * 0.35, 4);
+          g.lineStyle(4, 0x312a5c, 0.55);
+          if (d.shape === 'tall') g.fillStyle(d.color).fillRoundedRect(3, 3, d.w - 6, d.h - 6, d.w / 3).strokeRoundedRect(3, 3, d.w - 6, d.h - 6, d.w / 3);
+          else g.fillStyle(d.color).fillEllipse(d.w / 2, d.h / 2, d.w - 6, d.h - 6).strokeEllipse(d.w / 2, d.h / 2, d.w - 6, d.h - 6);
+          const eyeY = d.shape === 'tall' ? d.h * 0.25 : d.h * 0.4;
+          g.fillStyle(0xffffff).fillCircle(d.w * 0.28, eyeY, 7).fillCircle(d.w * 0.48, eyeY, 7);
+          g.fillStyle(0x22143b).fillCircle(d.w * 0.26, eyeY, 4).fillCircle(d.w * 0.46, eyeY, 4);
         });
       }
       const p = z.palette;
-      mk(bgKey(z.id, 'sky'), 64, 64, () => {
-        g.fillGradientStyle(p.skyTop, p.skyTop, p.skyBottom, p.skyBottom, 1).fillRect(0, 0, 64, 64);
+      mk(bgKey(z.id, 'sky'), 128, 128, () => {
+        // gradient as bands: generateTexture draws through the canvas renderer, which has no gradients
+        const a = Phaser.Display.Color.IntegerToColor(p.skyTop);
+        const b = Phaser.Display.Color.IntegerToColor(p.skyBottom);
+        for (let i = 0; i < 32; i++) {
+          const c = Phaser.Display.Color.Interpolate.ColorWithColor(a, b, 31, i);
+          g.fillStyle(Phaser.Display.Color.GetColor(c.r, c.g, c.b)).fillRect(0, i * 4, 128, 4);
+        }
+        if ((a.red + a.green + a.blue) / 3 < 90) {
+          // a night sky gets a few stars
+          for (const [x, y, r] of [[14, 12, 1.5], [52, 30, 1], [90, 8, 2], [110, 44, 1], [34, 58, 1], [76, 70, 1.5]]) g.fillStyle(0xfff6d8, 0.9).fillCircle(x, y, r);
+        }
       });
       mk(bgKey(z.id, 'far'), 512, 160, () => {
         g.fillStyle(p.far);
@@ -154,6 +187,21 @@ export class BattleScene extends Phaser.Scene {
         g.fillStyle(p.ground).fillRect(0, 10, 256, 70);
       });
     }
+    // companions face right, towards the enemies
+    mk('comp_pip', 64, 64, () => {
+      g.fillStyle(0xfff3c4, 0.35).fillCircle(32, 32, 31);
+      g.fillStyle(0xffe27a).fillCircle(32, 32, 21);
+      g.fillStyle(0x312a5c).fillCircle(37, 29, 3).fillCircle(46, 29, 3);
+    });
+    mk('comp_brom', 110, 120, () => {
+      g.lineStyle(4, 0x312a5c, 0.55);
+      g.fillStyle(0xb58463).fillCircle(30, 22, 15).fillCircle(78, 22, 15);
+      g.fillStyle(0xb58463).fillEllipse(55, 82, 96, 72).strokeEllipse(55, 82, 96, 72);
+      g.fillStyle(0xb58463).fillCircle(56, 45, 34).strokeCircle(56, 45, 34);
+      g.fillStyle(0xe9c9a8).fillEllipse(70, 54, 30, 22);
+      g.fillStyle(0x312a5c).fillCircle(62, 38, 4).fillCircle(80, 38, 4).fillCircle(78, 50, 4);
+      g.lineStyle(2, 0x6b4a3a).lineBetween(40, 70, 52, 78).lineBetween(46, 66, 46, 82);
+    });
     for (const [key, color] of Object.entries({ fx_slash: 0xbfe6ff, fx_wave: 0xc9a8ff, fx_hit: 0xffe27a, fx_crit: 0xff8fb8, fx_poof: 0xf2e6ff, fx_levelup: 0xffe27a })) {
       mk(key, 120, 120, () => g.fillStyle(color, 0.9).fillCircle(60, 60, 55));
     }
@@ -190,6 +238,55 @@ export class BattleScene extends Phaser.Scene {
     this.heroScale = HERO_H / this.hero.height;
     this.hero.setScale(this.heroScale);
     this.heroHpBar = this.add.graphics().setDepth(6);
+    this.aegis = this.add.ellipse(B.world.heroX, GROUND_Y - HERO_H / 2, 170, 200, 0xbfe6ff, 0.18).setStrokeStyle(3, 0xbfe6ff, 0.8).setDepth(6).setVisible(false);
+  }
+
+  // ---------- companions ----------
+
+  private static readonly COMP_POS: Record<string, { x: number; y: number; h: number }> = {
+    brom: { x: B.world.heroX - 92, y: GROUND_Y, h: 118 },
+    pip: { x: B.world.heroX - 100, y: GROUND_Y - 170, h: 46 },
+  };
+
+  /** Keep the companion sprites in step with the party. */
+  private syncCompanions() {
+    for (const id of ['pip', 'brom']) {
+      const want = this.m.inParty(id);
+      const have = this.comps.get(id);
+      if (want && !have) {
+        const pos = BattleScene.COMP_POS[id];
+        const img = this.add.image(pos.x, pos.y, `comp_${id}`).setOrigin(0.5, id === 'pip' ? 0.5 : 1).setDepth(id === 'pip' ? 7 : 4);
+        img.setScale(pos.h / img.height);
+        img.setData('scale', img.scaleX);
+        this.comps.set(id, img);
+        img.setAlpha(0);
+        this.tweens.add({ targets: img, alpha: 1, duration: 300 });
+      } else if (!want && have) {
+        have.destroy();
+        this.comps.delete(id);
+      }
+    }
+  }
+
+  private companionAct(d: { id: string; skill: number }) {
+    const img = this.comps.get(d.id);
+    if (!img) return;
+    const pos = BattleScene.COMP_POS[d.id];
+    const def = companionDef(d.id)!;
+    if (d.id === 'pip' && d.skill === 0) {
+      this.fx('fx_levelup', B.world.heroX, GROUND_Y - 80, 0.4, 500);
+      this.tweens.add({ targets: img, scale: img.getData('scale') * 1.3, duration: 160, yoyo: true });
+    } else if (d.id === 'pip' && d.skill === 1) {
+      for (const e of this.c.enemies) this.floatText(e.x, GROUND_Y - e.def.h - 20, '♪ zz', '#cfc8ff', 22, 900);
+      this.floatText(pos.x, pos.y - 40, def.skills[1].name, '#ffe9a3', 18, 900);
+    } else if (d.id === 'brom' && d.skill === 0) {
+      if (this.compBusy.has('brom')) return;
+      this.compBusy.add('brom');
+      this.tweens.add({ targets: img, x: pos.x + 46, duration: 150, yoyo: true, ease: 'Quad.easeOut', onComplete: () => this.compBusy.delete('brom') });
+    } else if (d.id === 'brom' && d.skill === 1) {
+      this.floatText(pos.x, GROUND_Y - pos.h - 20, def.skills[1].name, '#ffe27a', 18, 900);
+      img.setTint(0xfff0b0);
+    }
   }
 
   private buildBossUi() {
@@ -409,6 +506,16 @@ export class BattleScene extends Phaser.Scene {
     // idle breathing
     const breathe = this.c.phase === 'fight' && !this.heroBusy ? Math.sin(this.time.now / 300) * 0.012 : 0;
     this.hero.setScale(this.heroScale * (1 - breathe * 0.5), this.heroScale * (1 + breathe));
+
+    // companions follow the hero: Brom bobs while walking, Pip floats
+    this.syncCompanions();
+    for (const [id, img] of this.comps) {
+      const pos = BattleScene.COMP_POS[id];
+      if (id === 'pip') img.y = pos.y + Math.sin(this.time.now / 420) * 8;
+      else img.y = pos.y - (walking ? Math.abs(Math.sin(this.walkTimer * Math.PI / 0.26)) * 5 : 0);
+    }
+    this.aegis.setVisible(this.c.shield > 0 && this.c.phase !== 'dead');
+    if (this.c.shield > 0) this.aegis.setAlpha(0.6 + Math.sin(this.time.now / 200) * 0.2);
 
     // hero hp bar
     const st = this.m.stats;
