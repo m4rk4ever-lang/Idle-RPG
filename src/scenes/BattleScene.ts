@@ -217,13 +217,6 @@ export class BattleScene extends Phaser.Scene {
       g.fillStyle(0xfff3c4).fillEllipse(88, 56, 60, 22);
       g.fillStyle(0x312a5c).fillCircle(112, 32, 4);
     });
-    for (const d of COMPANIONS) {
-      // any other companion: a simple coloured shape until its art arrives
-      mk(`comp_${d.id}`, 80, 80, () => {
-        g.fillStyle(d.color).fillCircle(40, 40, 36);
-        g.fillStyle(0x312a5c).fillCircle(50, 34, 4).fillCircle(64, 34, 4);
-      });
-    }
     mk('comp_brom', 110, 120, () => {
       g.lineStyle(4, 0x312a5c, 0.55);
       g.fillStyle(0xb58463).fillCircle(30, 22, 15).fillCircle(78, 22, 15);
@@ -233,6 +226,13 @@ export class BattleScene extends Phaser.Scene {
       g.fillStyle(0x312a5c).fillCircle(62, 38, 4).fillCircle(80, 38, 4).fillCircle(78, 50, 4);
       g.lineStyle(2, 0x6b4a3a).lineBetween(40, 70, 52, 78).lineBetween(46, 66, 46, 82);
     });
+    for (const d of COMPANIONS) {
+      // any other companion: a simple coloured shape until its art arrives
+      mk(`comp_${d.id}`, 80, 80, () => {
+        g.fillStyle(d.color).fillCircle(40, 40, 36);
+        g.fillStyle(0x312a5c).fillCircle(50, 34, 4).fillCircle(64, 34, 4);
+      });
+    }
     for (const [key, color] of Object.entries({ fx_slash: 0xbfe6ff, fx_wave: 0xc9a8ff, fx_hit: 0xffe27a, fx_crit: 0xff8fb8, fx_poof: 0xf2e6ff, fx_levelup: 0xffe27a })) {
       mk(key, 120, 120, () => g.fillStyle(color, 0.9).fillCircle(60, 60, 55));
     }

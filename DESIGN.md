@@ -156,7 +156,10 @@ Jij (de speler) beslist: gear, skills, party, smeden, raids
 - Companions krijgen dezelfde XP als de held zolang ze in de party zitten, maar worden nooit hoger dan het heldlevel. Op de bank: geen XP en ze vechten niet mee.
 - Party-tab: per companion level, skills en bonus, met een knop om ze in de party of op de bank te zetten. Er zijn 3 slots; elke companion opent er één.
 - Dreamknight: *Aegis of Waking* (Lv 10, schild van 15% max HP, elke 14 s), *Vigil's Rhythm* (elke 5e slag crit, +5% critschade per rang) en *Dreamdrinker* (1% max HP heal per kill per rang) zijn nu speelbaar.
-- De Deeper Dreams zitten nu in The Nightlight (de laatste zone van akte 1). Wie al dieper was in Peppermint Woods, krijgt Toy Attic open en Pip erbij.
+- **Stages (vervangt Deeper Dreams):** elke droom heeft 10 stages, de boss op stage 10 (altijd handmatig). Vijanden schalen per stage mee: hoger level, grotere groepen, en vanaf stage 4 Elites (×3 HP, ×1,5 aanval, ×3 buit, groter met gouden gloed). Automatisch doorgaan (aan/uit) tot een muur: wie knock-out gaat, zakt een stage en probeert opnieuw als de held ±10% sterker is. De laatste droom (nu The Deep) gaat eindeloos door met elke 10 stages een boss.
+- **Akte 2** speelbaar met tijdelijke vormen: Moon Pier (Captain Crinkle, companion Rogue, +15% Dreamdust, opent geen slot), Star Sea (The Sea Moon), Wreck Garden (Old Rust), The Deep (akte-boss Moira, Healer, opent slot 3).
+- **Tempo (tools/pace.ts, 4 check-ins per dag):** eerste boss in ±5 min, Pip dag 1 middag, Brom dag 1 avond, Crinkle dag 2, Moira dag 4–5 (bij 3 check-ins dag 6). XP-curve is daarvoor vlakker gemaakt (×1,18 per level i.p.v. ×1,3).
+- Fuse all in Gear: fuseert alle reserve-items van laag naar hoog, gedragen items nooit.
 
 ### Uitrusting
 - **5 gear-slots** per personage (held én companions): wapen, helm, harnas, schoenen, talisman.

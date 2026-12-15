@@ -32,7 +32,7 @@ export interface SaveState {
   hints: string[]; // tutorial tips already shown
   companions: Record<string, { level: number; xp: number }>; // companions that joined
   party: string[]; // companions in the active party (XP and combat); the rest sit on the bench
-  worldVer: number; // 3 = dreams have stages (Deeper Dreams became endless stages)
+  worldVer: number; // 4 = act 2 (endless stages moved from The Nightlight to The Deep)
   created: number;
   totals: { kills: number; bosses: number };
 }
@@ -70,7 +70,7 @@ export function defaultState(): SaveState {
     hints: [],
     companions: {},
     party: [],
-    worldVer: 3,
+    worldVer: 4,
     created: now,
     totals: { kills: 0, bosses: 0 },
   };
@@ -107,6 +107,17 @@ function migrate(raw: SaveState & { depth?: number; maxDepth?: number; kills?: n
     s.stage = s.stageBest[s.zoneIndex] ?? 1;
     s.stageKills = 0;
     s.worldVer = 3;
+  }
+  if (s.worldVer < 4) {
+    // v3 → v4: The Nightlight was the endless last dream; past its stage 10, Brom was beaten,
+    // so the Moon Pier (act 2) opens and The Nightlight keeps its ten stages
+    if ((s.stageBest[3] ?? 0) > 10) {
+      s.stageBest[3] = 10;
+      s.maxZone = Math.max(s.maxZone, 4);
+      s.stageBest[4] = Math.max(1, s.stageBest[4] ?? 1);
+      if (s.zoneIndex === 3) s.stage = Math.min(s.stage, 10);
+    }
+    s.worldVer = 4;
   }
   delete raw.depth;
   delete raw.maxDepth;

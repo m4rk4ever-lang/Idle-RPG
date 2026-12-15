@@ -133,6 +133,73 @@ export const ZONES: ZoneDef[] = [
       groundEdge: 0xffd98a,
     },
   },
+  {
+    id: 'moon_pier',
+    act: 2,
+    actName: "The Old Fisherman's Dream",
+    name: 'Moon Pier',
+    level: 44,
+    stageKills: 15,
+    group: [2, 3],
+    monsters: [
+      { id: 'lantern_fish', name: 'Lantern Fish', hp: 1, atk: 1, color: 0xffc861, w: 110, h: 95, shape: 'blob' },
+      { id: 'mist_crab', name: 'Mist Crab', hp: 1.3, atk: 0.85, color: 0xb8c4e0, w: 120, h: 90, shape: 'long' },
+    ],
+    boss: { id: 'captain_crinkle', name: 'Captain Crinkle', hp: 1, atk: 1, color: 0xf4efe0, w: 200, h: 230, shape: 'tall' },
+    itemPrefix: 'Moonpier',
+    rescues: 'crinkle', // unfolded and smoothed out, the paper captain joins (bench first: no new slot)
+    palette: { skyTop: 0x1f2a5a, skyBottom: 0x5a6fb5, far: 0x34407a, mid: 0x6b5a4a, ground: 0x8a6f55, groundEdge: 0xffd98a },
+  },
+  {
+    id: 'star_sea',
+    act: 2,
+    actName: "The Old Fisherman's Dream",
+    name: 'Star Sea',
+    level: 50,
+    stageKills: 16,
+    group: [2, 4],
+    monsters: [
+      { id: 'drift_jelly', name: 'Drift Jelly', hp: 0.9, atk: 1.2, color: 0xc9a8ff, w: 90, h: 140, shape: 'tall' },
+      { id: 'comet_eel', name: 'Comet Eel', hp: 1.1, atk: 1.1, color: 0x7fd6ff, w: 140, h: 80, shape: 'long' },
+    ],
+    boss: { id: 'sea_moon', name: 'The Sea Moon', hp: 1.1, atk: 1, color: 0xe8f0ff, w: 240, h: 250, shape: 'blob' },
+    itemPrefix: 'Starsea',
+    palette: { skyTop: 0x141a40, skyBottom: 0x3a3f8f, far: 0x2a2f70, mid: 0x3b4fa0, ground: 0x2a3f80, groundEdge: 0x9fd8ff },
+  },
+  {
+    id: 'wreck_garden',
+    act: 2,
+    actName: "The Old Fisherman's Dream",
+    name: 'Wreck Garden',
+    level: 56,
+    stageKills: 17,
+    group: [2, 4],
+    monsters: [
+      { id: 'ghost_gull', name: 'Ghost Gull', hp: 0.85, atk: 1.25, color: 0xdde6f0, w: 110, h: 100, shape: 'blob' },
+      { id: 'anchor_lobster', name: 'Anchor Lobster', hp: 1.4, atk: 0.95, color: 0xd0604a, w: 130, h: 110, shape: 'long' },
+    ],
+    boss: { id: 'old_rust', name: 'Old Rust', hp: 1.2, atk: 1, color: 0x8a5a3c, w: 250, h: 240, shape: 'blob' },
+    itemPrefix: 'Wreckwood',
+    palette: { skyTop: 0x1a2440, skyBottom: 0x4a5a70, far: 0x33405a, mid: 0x5a4a3a, ground: 0x4a5a5a, groundEdge: 0x7fb8a0 },
+  },
+  {
+    id: 'the_deep',
+    act: 2,
+    actName: "The Old Fisherman's Dream",
+    name: 'The Deep',
+    level: 62,
+    stageKills: 18,
+    group: [2, 4],
+    monsters: [
+      { id: 'blind_glowfish', name: 'Blind Glowfish', hp: 1, atk: 1.15, color: 0x5ad0c8, w: 110, h: 95, shape: 'blob' },
+      { id: 'hush_ray', name: 'Hush Ray', hp: 1.25, atk: 1, color: 0x2f4a7a, w: 150, h: 80, shape: 'long' },
+    ],
+    boss: { id: 'moira', name: 'Moira, the Moon-Swallower', hp: 1.35, atk: 1, color: 0x6f7fd8, w: 280, h: 220, shape: 'long' },
+    itemPrefix: 'Abyssal',
+    actBoss: true,
+    rescues: 'moira', // she lets the moon go and joins as a healer (opens party slot 3)
+    palette: { skyTop: 0x080c24, skyBottom: 0x1a2a5a, far: 0x10183a, mid: 0x1a2f5a, ground: 0x203a5a, groundEdge: 0x5ad0c8 },
+  },
 ];
 
 export const LAST_ZONE = ZONES.length - 1;

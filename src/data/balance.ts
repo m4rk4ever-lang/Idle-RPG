@@ -25,7 +25,7 @@ export const B = {
     maxCrit: 0.6,
   },
 
-  xp: { base: 20, growth: 1.3 },
+  xp: { base: 20, growth: 1.18 },
 
   monster: {
     hp: 28,

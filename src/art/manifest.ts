@@ -29,6 +29,8 @@ export const IMAGES: Record<string, string> = {
   // companions, side view facing right (art prompts Q and R)
   comp_pip: 'art/companions/pip.png',
   comp_brom: 'art/companions/brom.png',
+  comp_crinkle: 'art/companions/crinkle.png',
+  comp_moira: 'art/companions/moira.png',
   fx_slash: 'art/fx/slash.png',
   fx_wave: 'art/fx/wave.png',
   fx_hit: 'art/fx/hit.png',
@@ -50,7 +52,10 @@ export const ART_PENDING = new Set<string>([
   'mon_brom',
   'comp_pip',
   'comp_brom',
-  ...['toy_attic', 'the_nightlight'].flatMap((z) => ['sky', 'far', 'mid', 'ground'].map((l) => `bg_${z}_${l}`)),
+  'comp_crinkle',
+  'comp_moira',
+  ...['lantern_fish', 'mist_crab', 'captain_crinkle', 'drift_jelly', 'comet_eel', 'sea_moon', 'ghost_gull', 'anchor_lobster', 'old_rust', 'blind_glowfish', 'hush_ray', 'moira'].map((m) => `mon_${m}`),
+  ...['toy_attic', 'the_nightlight', 'moon_pier', 'star_sea', 'wreck_garden', 'the_deep'].flatMap((z) => ['sky', 'far', 'mid', 'ground'].map((l) => `bg_${z}_${l}`)),
 ]);
 
 export const BG_LAYERS = ['sky', 'far', 'mid', 'ground'] as const;
