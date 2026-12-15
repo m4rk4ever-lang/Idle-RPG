@@ -64,7 +64,7 @@ export class Ui {
     $('#hud-xp').style.width = `${Math.min(100, (s.xp / need) * 100)}%`;
     $('#hud-dust').textContent = fmt(s.dust);
     const zone = this.m.zone;
-    const depth = s.zoneIndex === LAST_ZONE && s.depth > 0 ? ` · Deeper Dream +${s.depth}` : '';
+    const depth = s.zoneIndex === LAST_ZONE && s.depth > 0 ? ` +${s.depth}` : '';
     $('#hud-zone').textContent = `${zone.name}${depth}`;
     let status: string;
     let action: 'boss' | 'frontier' | null = null;

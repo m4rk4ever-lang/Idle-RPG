@@ -125,3 +125,5 @@ h3 small { font-weight: normal; color: var(--muted); font-size: 12px; }
 .boss-card .btn { margin-top: 8px; }
 .btn[disabled] { opacity: 0.45; pointer-events: none; }
 .zone .depth { margin-top: 8px; align-items: center; }
+#hud .hud-row.small > * { white-space: nowrap; }
+#hud-zone { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
