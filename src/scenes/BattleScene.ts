@@ -24,6 +24,7 @@ interface EnemyView {
   hasFrames: boolean;
   baseScale: number;
   busy: boolean; // playing attack/hit frame
+  arrived?: boolean; // bosses: stomped down at their spot
 }
 
 /** Draws the Combat state. All rules live in Combat/GameModel. */
@@ -47,6 +48,14 @@ export class BattleScene extends Phaser.Scene {
   private shownParty = '';
   private compBusy = new Set<string>();
   private aegis!: Phaser.GameObjects.Ellipse;
+  // boss show
+  private dim!: Phaser.GameObjects.Rectangle;
+  private warn!: Phaser.GameObjects.Graphics;
+  private braceHint!: Phaser.GameObjects.Text;
+  private enrageTag!: Phaser.GameObjects.Text;
+  private ghostFrac = 1; // trailing white part of the boss bar
+  private hitStop = 0; // seconds of near-freeze after a big hit
+  private slowMo = 0; // seconds of slow motion after a boss falls
 
   constructor() {
     super('battle');
@@ -111,11 +120,13 @@ export class BattleScene extends Phaser.Scene {
     });
     c.on('respawn', () => this.heroRespawn());
     c.on('clear', () => this.clearEnemies());
-    c.on('bossStart', (def: MonsterDef) => {
-      play('boss');
-      this.banner(`BOSS: ${def.name}`, '#ff8fb8');
-    });
-    c.on('bossWin', () => this.banner('BOSS DEFEATED!', '#ffe27a'));
+    c.on('bossStart', (def: MonsterDef) => this.bossIntro(def));
+    c.on('bossCharge', (e: Enemy) => this.bossCharge(e));
+    c.on('braced', () => this.braced());
+    c.on('bossSlam', (d: { enemy: Enemy; braced: boolean }) => this.bossSlam(d.enemy, d.braced));
+    c.on('bossEnrage', (e: Enemy) => this.bossEnrage(e));
+    c.on('bossWin', () => this.bossVictory());
+    this.input.on('pointerdown', () => this.c.brace());
     c.on('bossFail', () => this.banner('The boss was too strong…', '#c9c2e6'));
     // after the "boss defeated" banner: the new dream is open, the player decides when to go
     this.m.on('zoneUnlocked', (u: { name: string; stage: number }) =>
@@ -348,7 +359,20 @@ export class BattleScene extends Phaser.Scene {
     this.bossName = this.add.text(VIEW_W / 2, 16, '', { fontFamily: FONT, fontSize: '22px', color: '#ffffff', stroke: '#312a5c', strokeThickness: 5 }).setOrigin(0.5, 0);
     this.bossBar = this.add.graphics();
     this.bossTime = this.add.text(VIEW_W / 2, 74, '', { fontFamily: FONT, fontSize: '18px', color: '#ffe27a', stroke: '#312a5c', strokeThickness: 4 }).setOrigin(0.5, 0);
-    this.bossUi = this.add.container(0, 0, [this.bossBar, this.bossName, this.bossTime]).setDepth(20).setVisible(false);
+    this.enrageTag = this.add
+      .text(VIEW_W - 108, 40, 'ENRAGED', { fontFamily: FONT, fontSize: '15px', fontStyle: 'bold', color: '#ff4d6d', stroke: '#312a5c', strokeThickness: 4 })
+      .setOrigin(0, 0.5)
+      .setVisible(false);
+    this.tweens.add({ targets: this.enrageTag, alpha: 0.4, duration: 300, yoyo: true, repeat: -1 });
+    this.bossUi = this.add.container(0, 0, [this.bossBar, this.bossName, this.bossTime, this.enrageTag]).setDepth(20).setVisible(false);
+    this.dim = this.add.rectangle(0, 0, VIEW_W, VIEW_H, 0x1a1033, 0).setOrigin(0).setDepth(3);
+    this.warn = this.add.graphics().setDepth(4);
+    this.braceHint = this.add
+      .text(B.world.heroX, GROUND_Y - HERO_H - 46, 'TAP to brace!', { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: '#ffe27a', stroke: '#312a5c', strokeThickness: 6 })
+      .setOrigin(0.5)
+      .setDepth(25)
+      .setVisible(false);
+    this.tweens.add({ targets: this.braceHint, scale: 1.12, duration: 220, yoyo: true, repeat: -1 });
   }
 
   // ---------- enemies ----------
@@ -391,7 +415,7 @@ export class BattleScene extends Phaser.Scene {
     v.sprite.x = 0;
     v.busy = true;
     this.setMonFrame(v, MON_FRAMES.attack);
-    const reach = e.boss ? 40 : 30;
+    const reach = e.boss ? 46 : 30;
     this.tweens.chain({
       targets: v.sprite,
       tweens: [
@@ -412,10 +436,17 @@ export class BattleScene extends Phaser.Scene {
     const x = v ? v.root.x : d.enemy.x;
     const h = v ? v.sprite.displayHeight : MON_H;
     this.floatText(x + Phaser.Math.Between(-14, 14), GROUND_Y - h - 6, fmt(d.amount), d.crit ? '#ffd23f' : '#ffffff', d.crit ? 34 : 24);
-    this.fx(d.crit ? 'fx_crit' : 'fx_hit', x - 10, GROUND_Y - h * 0.5, d.crit ? 0.42 : 0.28);
+    this.fx(d.crit ? 'fx_crit' : 'fx_hit', x - 10, GROUND_Y - h * 0.5, (d.crit ? 0.42 : 0.28) * (d.enemy.boss ? 1.5 : 1));
+    if (d.enemy.boss && d.crit && !settings.reduceMotion) {
+      this.hitStop = 0.07;
+      this.cameras.main.shake(90, 0.004);
+    }
     if (v) {
-      v.sprite.setTintFill(0xffffff);
-      this.time.delayedCall(70, () => v.sprite.clearTint());
+      // bosses get hit all the time: only crits flash them white, and briefly
+      if (!d.enemy.boss || d.crit) {
+        v.sprite.setTintFill(0xffffff);
+        this.time.delayedCall(d.enemy.boss ? 45 : 70, () => this.restoreTint(v));
+      }
       if (!v.busy) {
         // flinch: the hit pose, pushed back a little, held long enough to see
         v.busy = true;
@@ -442,7 +473,8 @@ export class BattleScene extends Phaser.Scene {
     this.views.delete(e.uid);
     this.setMonFrame(v, MON_FRAMES.hit);
     v.hpBar.clear();
-    this.fx('fx_poof', v.root.x, GROUND_Y - v.sprite.displayHeight * 0.45, e.boss ? 0.9 : 0.5, 500);
+    if (e.boss) return this.bossDeath(v);
+    this.fx('fx_poof', v.root.x, GROUND_Y - v.sprite.displayHeight * 0.45, 0.5, 500);
     this.tweens.add({
       targets: v.root,
       alpha: 0,
@@ -523,6 +555,173 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.add({ targets: gem, x: VIEW_W - 40, y: 20, scale: 0.5, delay: 450, duration: 500, ease: 'Quad.easeIn', onComplete: () => gem.destroy() });
   }
 
+  // ---------- boss show ----------
+
+  private shake(ms: number, power: number) {
+    if (!settings.reduceMotion) this.cameras.main.shake(ms, power);
+  }
+
+  /** The screen darkens, a name card slides in. The boss walks in and stomps down at its spot. */
+  private bossIntro(def: MonsterDef) {
+    play('boss');
+    this.tweens.killTweensOf(this.dim);
+    this.tweens.chain({ targets: this.dim, tweens: [{ fillAlpha: 0.45, duration: 300 }, { fillAlpha: 0.45, duration: 1300 }, { fillAlpha: 0, duration: 600 }] });
+    const small = this.add.text(-300, VIEW_H * 0.36, 'BOSS', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#ff8fb8', stroke: '#312a5c', strokeThickness: 5 }).setOrigin(0.5);
+    const big = this.add
+      .text(VIEW_W + 300, VIEW_H * 0.36 + 34, def.name, { fontFamily: FONT, fontSize: '36px', fontStyle: 'bold', color: '#ffffff', stroke: '#312a5c', strokeThickness: 8, align: 'center', wordWrap: { width: VIEW_W - 60 } })
+      .setOrigin(0.5);
+    const card = [small, big];
+    card.forEach((t) => t.setDepth(31));
+    this.tweens.add({ targets: card, x: VIEW_W / 2, duration: 380, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: card, alpha: 0, delay: 1700, duration: 400, onComplete: () => card.forEach((t) => t.destroy()) });
+  }
+
+  /** A see-through colour wash over the fight that fades out. */
+  private screenFlash(color: number, alpha: number, ms: number) {
+    if (settings.reduceMotion) return;
+    const r = this.add.rectangle(0, 0, VIEW_W, VIEW_H, color, alpha).setOrigin(0).setDepth(29);
+    this.tweens.add({ targets: r, alpha: 0, duration: ms, ease: 'Quad.easeOut', onComplete: () => r.destroy() });
+  }
+
+  /** Back to the boss's state colour after a white hit flash. */
+  private restoreTint(v: EnemyView) {
+    v.sprite.clearTint();
+    if (!v.e.boss) return;
+    if (this.c.charging > 0) v.sprite.setTint(0xff8f8f);
+    else if (this.c.enraged) v.sprite.setTint(0xffb3b3);
+  }
+
+  private bossStomp(v: EnemyView) {
+    v.arrived = true;
+    play('stomp');
+    this.tweens.chain({
+      targets: v.root,
+      tweens: [
+        { y: GROUND_Y - 36, duration: 170, ease: 'Quad.easeOut' },
+        { y: GROUND_Y, duration: 130, ease: 'Quad.easeIn' },
+      ],
+      onComplete: () => {
+        this.shake(220, 0.012);
+        this.fx('fx_poof', v.root.x - 50, GROUND_Y - 20, 0.5, 450);
+        this.fx('fx_poof', v.root.x + 50, GROUND_Y - 20, 0.5, 450);
+      },
+    });
+  }
+
+  /** Wind-up: the boss glows red and rears back; a warning grows under the hero. */
+  private bossCharge(e: Enemy) {
+    play('charge');
+    const v = this.views.get(e.uid);
+    if (v) {
+      this.tweens.killTweensOf(v.sprite);
+      v.busy = true;
+      v.sprite.x = 0;
+      this.setMonFrame(v, MON_FRAMES.attack);
+      v.sprite.setTint(0xff8f8f);
+      this.tweens.add({ targets: v.sprite, x: 26, duration: B.boss.slamWindup * 1000, ease: 'Sine.easeIn' });
+    }
+    this.braceHint.setVisible(true).setText('TAP to brace!').setColor('#ffe27a');
+  }
+
+  private drawWarning(boss: Enemy) {
+    this.warn.clear();
+    if (this.c.charging <= 0) return;
+    const p = 1 - this.c.charging / B.boss.slamWindup; // 0 → 1 while charging
+    const x = B.world.heroX;
+    const color = this.c.braced ? 0x8fd0ff : 0xff4d6d;
+    this.warn.fillStyle(color, 0.18 + p * 0.25).fillEllipse(x, GROUND_Y - 4, 80 + 120 * p, 18 + 16 * p);
+    this.warn.lineStyle(4, color, 0.9).strokeEllipse(x, GROUND_Y - 4, 200, 34);
+    const v = this.views.get(boss.uid);
+    if (v && !this.c.braced) v.sprite.setAlpha(0.75 + Math.sin(this.time.now / 60) * 0.25);
+  }
+
+  private braced() {
+    play('brace');
+    this.braceHint.setText('Braced!').setColor('#bfe6ff');
+    this.aegis.setVisible(true).setAlpha(0.9);
+    this.hero.setTint(0xcfe8ff);
+  }
+
+  private bossSlam(e: Enemy, braced: boolean) {
+    play('slam');
+    this.braceHint.setVisible(false);
+    this.hero.clearTint();
+    const v = this.views.get(e.uid);
+    if (v) {
+      v.sprite.setAlpha(1);
+      v.sprite.clearTint();
+      if (this.c.enraged) v.sprite.setTint(0xffb3b3);
+      this.tweens.chain({
+        targets: v.sprite,
+        tweens: [
+          { x: -70, duration: 90, ease: 'Quad.easeIn' },
+          { x: -70, duration: 220 },
+          { x: 0, duration: 220, ease: 'Sine.easeInOut' },
+        ],
+        onComplete: () => {
+          v.busy = false;
+          this.setMonFrame(v, MON_FRAMES.idle);
+        },
+      });
+    }
+    this.time.delayedCall(B.world.enemyHitDelay * 1000, () => {
+      this.fx('fx_hit', B.world.heroX + 10, GROUND_Y - HERO_H * 0.5, braced ? 0.5 : 0.85, 380);
+      if (braced) {
+        this.shake(120, 0.005);
+        this.floatText(B.world.heroX, GROUND_Y - HERO_H - 20, 'Blocked!', '#bfe6ff', 26);
+      } else {
+        this.shake(320, 0.018);
+        this.screenFlash(0xff4d6d, 0.28, 260);
+        this.floatText(B.world.heroX, GROUND_Y - HERO_H - 20, 'SLAM!', '#ff6f91', 34);
+      }
+    });
+  }
+
+  private bossEnrage(e: Enemy) {
+    play('boss');
+    const v = this.views.get(e.uid);
+    if (v) {
+      v.sprite.setTint(0xffb3b3);
+      this.tweens.add({ targets: v.root, scaleX: 1.08, scaleY: 1.08, duration: 160, yoyo: true, repeat: 1 });
+    }
+    this.shake(260, 0.01);
+    this.banner(`${e.def.name.split(',')[0]} is ENRAGED!`, '#ff6f91');
+  }
+
+  /** Slow motion, flashes, the boss bursts into stars. */
+  private bossDeath(v: EnemyView) {
+    this.slowMo = 0.9;
+    this.warn.clear();
+    this.braceHint.setVisible(false);
+    this.hero.clearTint();
+    const x = v.root.x;
+    const y = GROUND_Y - v.sprite.displayHeight * 0.5;
+    v.sprite.setTintFill(0xffffff);
+    this.tweens.add({ targets: v.root, x: x + 6, duration: 40, yoyo: true, repeat: 7 });
+    this.time.delayedCall(320, () => {
+      this.shake(400, 0.014);
+      this.screenFlash(0xfff6dc, 0.55, 420);
+      [-60, 0, 60].forEach((dx, i) => this.time.delayedCall(i * 70, () => this.fx('fx_poof', x + dx, y + (i % 2) * 40, 0.9, 700)));
+      const colors = [0xffe27a, 0xffffff, 0xb57bff, 0x8fd0ff, 0xff8fb8];
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2;
+        const star = this.add.star(x, y, 5, 5, 11, colors[i % colors.length]).setDepth(9);
+        const d = Phaser.Math.Between(110, 210);
+        this.tweens.add({ targets: star, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.7, angle: 200, alpha: 0, scale: 0.4, duration: 900, ease: 'Cubic.easeOut', onComplete: () => star.destroy() });
+      }
+      this.tweens.add({ targets: v.root, alpha: 0, scaleX: 1.3, scaleY: 0.2, duration: 300, onComplete: () => v.root.destroy() });
+    });
+  }
+
+  private bossVictory() {
+    this.time.delayedCall(450, () => {
+      play('victory');
+      this.banner('VICTORY!', '#ffe27a');
+      this.hero.setFrame(HERO_FRAMES.swing);
+      this.tweens.add({ targets: this.hero, y: GROUND_Y - 40, duration: 220, yoyo: true, ease: 'Quad.easeOut' });
+    });
+  }
+
   // ---------- helpers ----------
 
   private fx(key: string, x: number, y: number, scale: number, life = 260) {
@@ -569,7 +768,15 @@ export class BattleScene extends Phaser.Scene {
   // ---------- frame loop ----------
 
   update(_t: number, deltaMs: number) {
-    const dt = Math.min(deltaMs / 1000, 0.1);
+    let dt = Math.min(deltaMs / 1000, 0.1);
+    if (this.hitStop > 0) {
+      this.hitStop -= dt;
+      dt *= 0.08;
+    } else if (this.slowMo > 0) {
+      this.slowMo -= dt;
+      dt *= 0.3;
+    }
+    this.tweens.timeScale = this.slowMo > 0 ? 0.35 : 1;
     this.c.update(dt);
 
     if (this.shownZone !== this.m.s.zoneIndex) this.buildBackground();
@@ -606,7 +813,8 @@ export class BattleScene extends Phaser.Scene {
       if (pos.flies) img.y = pos.y + Math.sin(this.time.now / 420 + pos.x) * 8;
       else img.y = pos.y - (walking ? Math.abs(Math.sin(((this.walkTimer + pos.x / 300) * Math.PI) / 0.26)) * 5 : 0);
     }
-    this.aegis.setVisible(this.c.shield > 0 && this.c.phase !== 'dead');
+    const bracing = this.c.braced && this.c.charging > 0;
+    this.aegis.setVisible((this.c.shield > 0 || bracing) && this.c.phase !== 'dead');
     if (this.c.shield > 0) this.aegis.setAlpha(0.6 + Math.sin(this.time.now / 200) * 0.2);
 
     // hero hp bar
@@ -628,15 +836,29 @@ export class BattleScene extends Phaser.Scene {
       v.sprite.setScale(v.baseScale * (2 - squash), v.baseScale * squash);
       v.hpBar.clear();
       if (!e.boss) this.drawBar(v.hpBar, -32, 8, 64, 7, Math.max(0, e.hp / e.maxHp), 0xff6f91);
+      else if (!v.arrived && !moving && this.c.phase === 'fight') this.bossStomp(v);
     }
 
     // boss ui
     const boss = this.c.bossFight ? this.c.enemies.find((e) => e.boss) : undefined;
     this.bossUi.setVisible(!!boss);
+    if (!boss) {
+      this.warn.clear();
+      this.braceHint.setVisible(false);
+      this.ghostFrac = 1;
+    }
     if (boss) {
       this.bossName.setText(boss.def.name);
       this.bossBar.clear();
-      this.drawBar(this.bossBar, 110, 50, VIEW_W - 220, 16, Math.max(0, boss.hp / boss.maxHp), 0xb57bff);
+      const frac = Math.max(0, boss.hp / boss.maxHp);
+      this.ghostFrac = Math.max(frac, this.ghostFrac - dt * 0.35); // the white chunk drains after the hit
+      const bx = 110, bw = VIEW_W - 220;
+      this.drawBar(this.bossBar, bx, 50, bw, 16, this.ghostFrac, 0xffffff);
+      if (frac > 0) this.bossBar.fillStyle(this.c.enraged ? 0xff4d6d : 0xb57bff).fillRoundedRect(bx, 50, Math.max(16, bw * frac), 16, 8);
+      // enrage mark at 30 %
+      this.bossBar.fillStyle(0x312a5c, 0.9).fillRect(bx + bw * B.boss.enrageAt - 1, 47, 3, 22);
+      this.enrageTag.setVisible(this.c.enraged);
+      this.drawWarning(boss);
       this.bossTime.setText(`${Math.ceil(this.c.bossTimeLeft)}s`);
       this.bossTime.setColor(this.c.bossTimeLeft < 8 ? '#ff6f91' : '#ffe27a');
     }

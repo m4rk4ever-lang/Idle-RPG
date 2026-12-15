@@ -54,7 +54,7 @@ while (t < hours * 3600) {
   if (t % 600 === 0) {
     equipBest();
     if (m.newDreamWaiting) m.goToFrontier();
-    if (m.bossReady && bossWinnable(m)) m.challengeBoss();
+    if (m.bossReady && bossWinnable(m, true)) m.challengeBoss();
   }
   if (m.s.zoneIndex !== lastZone || (m.s.stage !== lastStage && m.s.stage % 5 === 1)) {
     milestones.push(`${fmtT(t)}  lv ${m.s.level}  ${ZONES[m.s.zoneIndex].name} stage ${m.s.stage}`);

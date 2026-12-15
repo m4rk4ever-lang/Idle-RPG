@@ -4,7 +4,7 @@ from PIL import Image
 from artlib import load_rgb, remove_background, save
 
 SRC = '../art/source/bg_pillow_fields_layers.jpg'
-OUT = '../public/art/bg/pillow_fields'
+OUT = '../art/masters/bg/pillow_fields'
 full = load_rgb(SRC)
 WHITE = np.array([255.0, 255.0, 255.0])
 

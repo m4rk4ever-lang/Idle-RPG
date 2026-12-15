@@ -378,3 +378,11 @@ Elke dag dat je de game opent, krijg je een cadeautje van de maan. De beloningen
 4. **Dream Tasks** (kleine dagelijkse doelen): ja of nee?
 5. **Taal**: alleen Engels, of ook Nederlands?
 6. **Rewarded ads**: wacht op jouw akkoord (§10).
+
+## Boss fights (show, not a one-hit)
+- **Minimum length:** a live boss always lasts at least `B.boss.minFight` (14 s): its HP grows to the hero's damage × 14 s when the hero is far stronger. That never decides a win or loss (the timer is 30 s); offline and pacing use the normal HP.
+- **Entrance:** the screen dims, a BOSS name card slides in, the boss stomps down at its spot.
+- **Slam:** first after 4 s, then every 7 s. 1.3 s wind-up (boss glows red, a warning ring grows under the hero, "TAP to brace!"). Tap the fight to brace: the slam does 25 %. Unbraced it does 1.8× an attack, at least 18 % of max HP. Brom's guard can also take it.
+- **Enrage** below 30 % HP: red tint, 30 % faster attacks, mark on the boss bar.
+- **Victory:** slow motion, flash, the boss bursts into stars, VICTORY banner and fanfare.
+- Balance: braced, a fight is about as hard as before the slam existed; ignored, about 28 % more damage taken (`bossSpecials()` in offline.ts). Offline grinding assumes nobody taps.

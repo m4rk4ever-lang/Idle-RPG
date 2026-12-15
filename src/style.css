@@ -296,23 +296,23 @@ h3 small { font-weight: normal; color: var(--muted); font-size: 12px; }
 
 /* Art UI kit (Nano Banana sheet F): 9-slice pieces from public/art/ui/kit */
 .btn:not(.ghost) { background: none; box-shadow: none; border-style: solid; border-width: 14px 16px; padding: 0 2px;
-  border-image: url(/art/ui/kit/button.png) 30 34 fill / 14px 16px stretch; min-height: 34px; color: #4a3f8f; text-shadow: 0 1px 0 rgba(255,255,255,.6); }
-.btn:not(.ghost):active { transform: none; box-shadow: none; border-image-source: url(/art/ui/kit/button_pressed.png); color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.25); }
-.btn:not(.ghost):disabled { background: none; box-shadow: none; border-image-source: url(/art/ui/kit/button_disabled.png); color: #8d8a9c; text-shadow: none; }
+  border-image: url(/art/ui/kit/button.webp) 30 34 fill / 14px 16px stretch; min-height: 34px; color: #4a3f8f; text-shadow: 0 1px 0 rgba(255,255,255,.6); }
+.btn:not(.ghost):active { transform: none; box-shadow: none; border-image-source: url(/art/ui/kit/button_pressed.webp); color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.25); }
+.btn:not(.ghost):disabled { background: none; box-shadow: none; border-image-source: url(/art/ui/kit/button_disabled.webp); color: #8d8a9c; text-shadow: none; }
 .btn.small:not(.ghost) { border-width: 11px 13px; padding: 0 1px; min-height: 28px; border-image-width: 11px 13px; }
 .btn.wide:not(.ghost) { padding: 0 6px; min-height: 44px; }
-.sheet { border: 22px solid transparent; border-image: url(/art/ui/kit/panel.png) 44 fill / 22px stretch; box-shadow: none; padding: 4px; border-radius: 0;
+.sheet { border: 22px solid transparent; border-image: url(/art/ui/kit/panel.webp) 44 fill / 22px stretch; box-shadow: none; padding: 4px; border-radius: 0;
   background: none; filter: drop-shadow(0 6px 0 rgba(49, 42, 92, .35)); }
 .sheet.night { background: none; }
-#tabs button { background: none; border: 0; border-image: url(/art/ui/kit/tab.png) 24 28 4 fill / 12px 14px 2px stretch; color: #e9e4ff; border-radius: 0; }
-#tabs button.active { background: none; border-image-source: url(/art/ui/kit/tab_active.png); border-image-slice: 40 30 4 fill; border-image-width: 18px 14px 2px; color: var(--indigo); }
-.tile:not(.empty), .cell.owned { border: 0; background: url(/art/ui/kit/frame_common.png) center / 100% 100% no-repeat; }
-.tile.r-rare, .cell.owned.r-rare { background-image: url(/art/ui/kit/frame_rare.png); }
-.tile.r-epic, .cell.owned.r-epic { background-image: url(/art/ui/kit/frame_epic.png); }
-.tile.r-lucid, .cell.owned.r-lucid { background-image: url(/art/ui/kit/frame_lucid.png); }
-.tile.r-nightmare, .cell.owned.r-nightmare { background-image: url(/art/ui/kit/frame_nightmare.png); }
+#tabs button { background: none; border: 0; border-image: url(/art/ui/kit/tab.webp) 24 28 4 fill / 12px 14px 2px stretch; color: #e9e4ff; border-radius: 0; }
+#tabs button.active { background: none; border-image-source: url(/art/ui/kit/tab_active.webp); border-image-slice: 40 30 4 fill; border-image-width: 18px 14px 2px; color: var(--indigo); }
+.tile:not(.empty), .cell.owned { border: 0; background: url(/art/ui/kit/frame_common.webp) center / 100% 100% no-repeat; }
+.tile.r-rare, .cell.owned.r-rare { background-image: url(/art/ui/kit/frame_rare.webp); }
+.tile.r-epic, .cell.owned.r-epic { background-image: url(/art/ui/kit/frame_epic.webp); }
+.tile.r-lucid, .cell.owned.r-lucid { background-image: url(/art/ui/kit/frame_lucid.webp); }
+.tile.r-nightmare, .cell.owned.r-nightmare { background-image: url(/art/ui/kit/frame_nightmare.webp); }
 .tile-ico, .cell-ico { width: 66%; height: 66%; }
-.banner { background: url(/art/ui/kit/banner.png) center / 100% 100% no-repeat; padding: 26px 40px 18px; margin: 4px -8px 2px; font-size: 19px; color: var(--indigo); }
+.banner { background: url(/art/ui/kit/banner.webp) center / 100% 100% no-repeat; padding: 26px 40px 18px; margin: 4px -8px 2px; font-size: 19px; color: var(--indigo); }
 .welcome-art { width: 100%; max-height: 190px; object-fit: cover; object-position: 50% 45%; border-radius: 14px; display: block; }
 
 /* Menu icons (sheet K) */

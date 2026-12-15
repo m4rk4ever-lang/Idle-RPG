@@ -19,17 +19,17 @@ function hideMissing(root: HTMLElement) {
 
 const INTRO = [
   {
-    img: 'art/ui/intro_1.jpg',
+    img: 'art/ui/intro_1.webp',
     title: 'The Dreamers',
     text: 'All over the world, the Dreamers sleep: enormous ancient beings. Each of them dreams a world of its own.',
   },
   {
-    img: 'art/ui/intro_2.jpg',
+    img: 'art/ui/intro_2.webp',
     title: 'The Unrest',
     text: 'But something has crept into their dreams. The Unrest turns them into nightmares, one by one.',
   },
   {
-    img: 'art/ui/intro_3.jpg',
+    img: 'art/ui/intro_3.webp',
     title: 'You, the Dreamwalker',
     text: 'You can step into other people’s dreams. Bring them rest again. Defeated nightmares are not destroyed: they heal.',
   },
@@ -51,10 +51,10 @@ export class StartScreen {
     el.hidden = false;
     if (directToIntro) return this.intro(0);
     el.innerHTML = `<div class="title-screen">
-      ${artImg('art/ui/title_bg.jpg', 'title-bg')}
+      ${artImg('art/ui/title_bg.webp', 'title-bg')}
       <div class="title-stars"></div>
       <div class="title-top">
-        ${artImg('art/ui/logo.png', 'title-logo')}
+        ${artImg('art/ui/logo.webp', 'title-logo')}
         <h1 class="title-name">Dreamwalkers</h1>
         <p class="title-sub">working title</p>
       </div>
@@ -132,7 +132,7 @@ export class StartScreen {
           ${(['m', 'f'] as const)
             .map(
               (l) => `<button class="look-card ${s.look === l ? 'on' : ''}" data-look="${l}" aria-label="Dreamknight ${l === 'm' ? 'male' : 'female'}">
-                <span class="hero-preview" style="background-image:url(art/hero/dreamknight_${l}_strip.png)"></span></button>`,
+                <span class="hero-preview" style="background-image:url(art/hero/dreamknight_${l}_strip.webp)"></span></button>`,
             )
             .join('')}
         </div>
@@ -175,18 +175,18 @@ export function openSettings(m: GameModel, opts: { inGame: boolean; onResetSave:
   const el = $('#settings');
   const render = (msg = '') => {
     el.innerHTML = `<div class="sheet settings">
-      <div class="row between"><h2>Settings</h2><button class="icon-btn art" data-set="close" aria-label="Close"><img src="art/ui/menu/close.png" alt=""></button></div>
-      <label class="set-row"><span class="set-ico"><img src="art/ui/menu/music.png" alt=""></span><span><b>Music</b><small>Music arrives with the sound update</small></span>
+      <div class="row between"><h2>Settings</h2><button class="icon-btn art" data-set="close" aria-label="Close"><img src="art/ui/menu/close.webp" alt=""></button></div>
+      <label class="set-row"><span class="set-ico"><img src="art/ui/menu/music.webp" alt=""></span><span><b>Music</b><small>Music arrives with the sound update</small></span>
         <input type="range" min="0" max="100" value="${Math.round(settings.music * 100)}" data-set="music"></label>
-      <label class="set-row"><span class="set-ico"><img src="art/ui/menu/sound.png" alt=""></span><span><b>Sound effects</b></span>
+      <label class="set-row"><span class="set-ico"><img src="art/ui/menu/sound.webp" alt=""></span><span><b>Sound effects</b></span>
         <input type="range" min="0" max="100" value="${Math.round(settings.sfx * 100)}" data-set="sfx"></label>
-      <label class="set-row"><span class="set-ico"><img src="art/ui/menu/notifications.png" alt=""></span><span><b>Notifications</b><small>Dream full, moon gift, boss ready. Never between 22:00 and 08:00 (app only)</small></span>
+      <label class="set-row"><span class="set-ico"><img src="art/ui/menu/notifications.webp" alt=""></span><span><b>Notifications</b><small>Dream full, moon gift, boss ready. Never between 22:00 and 08:00 (app only)</small></span>
         <input type="checkbox" data-set="notifications" ${settings.notifications ? 'checked' : ''}></label>
       <label class="set-row"><span><b>Reduce motion</b><small>No screen shake</small></span>
         <input type="checkbox" data-set="reduceMotion" ${settings.reduceMotion ? 'checked' : ''}></label>
       <label class="set-row"><span><b>Battery saver</b><small>30 frames per second (after a restart)</small></span>
         <input type="checkbox" data-set="batterySaver" ${settings.batterySaver ? 'checked' : ''}></label>
-      <h3 class="section-title with-ico"><img src="art/ui/menu/backup.png" alt="">Backup</h3>
+      <h3 class="section-title with-ico"><img src="art/ui/menu/backup.webp" alt="">Backup</h3>
       <p class="muted small">Your dream is saved on this device only. Copy the backup code somewhere safe to move it to another device or restore it later.</p>
       <div class="row gap wrap"><button class="btn small" data-set="export">Show backup code</button>
         <button class="btn small ghost" data-set="import">Load a backup code</button></div>

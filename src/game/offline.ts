@@ -31,7 +31,7 @@ export interface OfflineResult {
 }
 
 /** Expected damage per second of the hero against a group of `group` enemies. */
-function dps(m: GameModel, group: number) {
+export function dps(m: GameModel, group: number) {
   const st = m.stats;
   const critFactor = 1 + st.crit * (st.critMult - 1);
   // Vigil's Rhythm: one swing in five is a sure crit
@@ -94,13 +94,21 @@ export function killRate(m: GameModel): number {
   return group / cycle;
 }
 
-/** Would the hero beat the current zone boss within the timer? */
-export function bossWinnable(m: GameModel): boolean {
+/** How much more a boss deals than plain attacks, with its slam (braced or not) and enrage. */
+export function bossSpecials(braced: boolean): number {
+  const b = B.boss;
+  const plain = b.slamEvery / B.monster.interval;
+  const withSlam = (b.slamEvery - b.slamWindup) / B.monster.interval + b.slamMult * (braced ? b.bracedMult : 1);
+  return (withSlam / plain) * (1 + b.enrageAt * (b.enrageSpeed - 1));
+}
+
+/** Would the hero beat the current zone boss within the timer? `braced`: a player who taps during slams. */
+export function bossWinnable(m: GameModel, braced = false): boolean {
   const boss = m.monster(m.zone.boss, true);
   const { single } = dps(m, 1);
   const ttk = boss.hp / single;
   if (ttk > B.boss.timer) return false;
-  const taken = incoming(m, boss.atk) * ttk - sustain(m) * ttk;
+  const taken = incoming(m, boss.atk) * bossSpecials(braced) * ttk - sustain(m) * ttk;
   return taken < m.stats.maxHp;
 }
 

@@ -2,6 +2,7 @@ import { B } from '../data/balance';
 import { MonsterDef } from '../data/zones';
 import { Emitter } from './emitter';
 import { BossKind, GameModel } from './model';
+import { dps } from './offline';
 
 export interface Enemy {
   uid: number;
@@ -22,7 +23,8 @@ export type Phase = 'travel' | 'fight' | 'dead';
 /**
  * Live auto-battle. Pure logic: positions are numbers, the scene only draws them.
  * Events: spawn, death, damage, heroAttack, enemyAttack, skill, heroHit, heroDeath,
- * respawn, clear, bossStart, bossWin, bossFail, shield, heal, blocked, companion.
+ * respawn, clear, bossStart, bossWin, bossFail, shield, heal, blocked, companion,
+ * bossCharge, bossSlam, braced, bossEnrage.
  */
 export class Combat extends Emitter {
   phase: Phase = 'travel';
@@ -34,6 +36,11 @@ export class Combat extends Emitter {
   bossFight = false;
   bossKind: BossKind = 'progress';
   bossTimeLeft = 0;
+  /** Boss slam: seconds until the next wind-up; while charging, the time left until it lands. */
+  slamTimer = 0;
+  charging = 0;
+  braced = false;
+  enraged = false;
   time = 0;
   /** True while the hero walks: between fights, and while closing in on the next enemy. */
   advancing = true;
@@ -285,9 +292,10 @@ export class Combat extends Emitter {
       }
 
       const attacker = this.enemies[0];
-      if (attacker && this.phase === 'fight') {
+      if (attacker?.boss && this.phase === 'fight') this.bossMoves(attacker, dt);
+      if (attacker && this.phase === 'fight' && !(attacker.boss && this.charging > 0)) {
         const slow = this.time < attacker.slowUntil ? w.slowFactor : 1;
-        attacker.atkTimer -= dt * slow;
+        attacker.atkTimer -= dt * slow * (attacker.boss && this.enraged ? B.boss.enrageSpeed : 1);
         if (attacker.atkTimer <= 0) {
           attacker.atkTimer = B.monster.interval;
           this.emit('enemyAttack', attacker);
@@ -321,7 +329,12 @@ export class Combat extends Emitter {
       const m = this.m.monster(zone.boss, true);
       this.bossFight = true;
       this.bossTimeLeft = B.boss.timer;
-      this.addEnemy(zone.boss, true, m.hp, m.atk, B.world.spawnX + zone.boss.w / 2, false);
+      this.slamTimer = B.boss.slamFirst;
+      this.charging = 0;
+      this.braced = false;
+      this.enraged = false;
+      const hp = Math.max(m.hp, dps(this.m, 1).single * B.boss.minFight);
+      this.addEnemy(zone.boss, true, hp, m.atk, B.world.spawnX + zone.boss.w / 2, false);
       this.emit('bossStart', zone.boss);
       return;
     }
@@ -381,8 +394,45 @@ export class Combat extends Emitter {
     }
   }
 
+  /** Boss specials: the telegraphed slam and the enrage at low HP. */
+  private bossMoves(boss: Enemy, dt: number): void {
+    const bb = B.boss;
+    if (!this.enraged && boss.hp / boss.maxHp <= bb.enrageAt) {
+      this.enraged = true;
+      this.emit('bossEnrage', boss);
+    }
+    if (this.charging > 0) {
+      this.charging -= dt;
+      if (this.charging <= 0) {
+        this.charging = 0;
+        this.slamTimer = bb.slamEvery;
+        const braced = this.braced;
+        this.emit('bossSlam', { enemy: boss, braced });
+        this.later(B.world.enemyHitDelay, () => {
+          if (this.enemies.includes(boss)) this.heroTakes(Math.max(boss.atk * bb.slamMult, this.m.stats.maxHp * bb.slamFloor) * (braced ? bb.bracedMult : 1));
+        });
+      }
+      return;
+    }
+    this.slamTimer -= dt;
+    if (this.slamTimer <= 0) {
+      this.charging = bb.slamWindup;
+      this.braced = false;
+      this.emit('bossCharge', boss);
+    }
+  }
+
+  /** The player tapped during a boss wind-up. Returns true if that braced the hero. */
+  brace(): boolean {
+    if (!this.bossFight || this.charging <= 0 || this.braced || this.phase !== 'fight') return false;
+    this.braced = true;
+    this.emit('braced');
+    return true;
+  }
+
   private endBoss(won: boolean): void {
     this.bossFight = false;
+    this.charging = 0;
     if (won) {
       this.m.onBossWin(this.bossKind);
       this.emit('bossWin');
@@ -404,6 +454,7 @@ export class Combat extends Emitter {
     this.phaseTimer = B.world.respawnTime;
     this.emit('heroDeath');
     const wasBoss = this.bossFight;
+    this.charging = 0;
     if (this.enemies.length) this.emit('clear');
     this.enemies = [];
     if (wasBoss) {

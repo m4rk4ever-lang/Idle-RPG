@@ -4,7 +4,7 @@ from PIL import Image
 from artlib import load_rgb, remove_background, segments, trim, save
 
 SRC = '../art/source'
-OUT = '../public/art'
+OUT = '../art/masters'
 WHITE = np.array([255.0, 255.0, 255.0])
 
 

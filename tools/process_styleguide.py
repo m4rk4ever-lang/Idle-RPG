@@ -5,7 +5,7 @@ from scipy import ndimage
 from artlib import load_rgb, remove_background, segments, trim, save
 
 SRC = '../art/source/style_guide.jpg'
-OUT = '../public/art'
+OUT = '../art/masters'
 full = load_rgb(SRC)
 BG = np.array([250.0, 246.0, 235.0])
 

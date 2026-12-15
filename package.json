@@ -7,7 +7,8 @@
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
-    "apk": "bash tools/build-apk.sh"
+    "apk": "bash tools/build-apk.sh",
+    "art": "python3 tools/optimize_art.py"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",

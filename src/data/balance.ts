@@ -39,7 +39,18 @@ export const B = {
     dustGrowth: 1.13,
   },
 
-  boss: { hpMult: 18, atkMult: 2.2, xpMult: 15, dustMult: 20, timer: 30, grindKills: 10, drops: 2 },
+  boss: {
+    hpMult: 18, atkMult: 2.2, xpMult: 15, dustMult: 20, timer: 30, grindKills: 10, drops: 2,
+    // signature slam: the boss winds up (visible), then hits hard. Tapping during the
+    // wind-up braces the hero. Braced, a fight is about as hard as before the slam existed;
+    // ignored, it costs ~25 % more HP. Offline grinding assumes nobody taps.
+    slamFirst: 4, slamEvery: 7, slamWindup: 1.3, slamMult: 1.8, bracedMult: 0.25,
+    enrageAt: 0.3, enrageSpeed: 1.3, // below 30 % HP the boss attacks 30 % faster
+    // live fights last at least this long, even when the hero is far stronger (the boss
+    // grows to match): a boss should be a show, not a one-hit. Never decides win or loss.
+    minFight: 14,
+    slamFloor: 0.18, // an unbraced slam takes at least this share of max HP
+  },
 
   world: {
     heroX: 210, // the hero stays at this screen x; walking scrolls the world instead

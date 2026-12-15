@@ -2,7 +2,7 @@
 // Replace a sound by adding a file and playing it here; callers only use play('name').
 import { settings } from './settings';
 
-type Sfx = 'hit' | 'crit' | 'loot' | 'level' | 'boss' | 'click' | 'gift' | 'hurt';
+type Sfx = 'hit' | 'crit' | 'loot' | 'level' | 'boss' | 'click' | 'gift' | 'hurt' | 'charge' | 'slam' | 'brace' | 'stomp' | 'victory';
 
 let ctx: AudioContext | null = null;
 
@@ -37,7 +37,7 @@ export function play(name: Sfx): void {
   if (!ctx || settings.sfx <= 0) return;
   // hits can come many per second: keep them from piling up
   const now = performance.now();
-  if (name !== 'level' && name !== 'gift' && name !== 'boss' && now - last < 60) return;
+  if (!['level', 'gift', 'boss', 'charge', 'slam', 'brace', 'stomp', 'victory'].includes(name) && now - last < 60) return;
   last = now;
   switch (name) {
     case 'hit':
@@ -63,6 +63,23 @@ export function play(name: Sfx): void {
       break;
     case 'gift':
       [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.2, 'sine', 0.08, undefined, i * 0.06));
+      break;
+    case 'charge':
+      tone(140, 1.2, 'sawtooth', 0.04, 420);
+      break;
+    case 'slam':
+      tone(90, 0.35, 'square', 0.09, 40);
+      tone(60, 0.5, 'sine', 0.12, 30, 0.02);
+      break;
+    case 'brace':
+      tone(1046, 0.18, 'triangle', 0.09);
+      tone(1568, 0.22, 'sine', 0.06, undefined, 0.04);
+      break;
+    case 'stomp':
+      tone(70, 0.3, 'sine', 0.14, 40);
+      break;
+    case 'victory':
+      [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i < 5 ? 0.14 : 0.5, 'triangle', 0.09, undefined, i * 0.11));
       break;
     case 'click':
       tone(660, 0.04, 'sine', 0.06);

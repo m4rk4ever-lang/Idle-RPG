@@ -8,7 +8,7 @@ from scipy import ndimage
 from artlib import load_rgb, remove_background, segments, trim, save
 
 SRC = '../art/source'
-OUT = '../public/art'
+OUT = '../art/masters'
 WHITE = np.array([255.0, 255.0, 255.0])
 
 # --- Toy Attic background: sky, far, mid, ground (bands found by scanning the sheet)

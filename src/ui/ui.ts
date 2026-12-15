@@ -12,7 +12,7 @@ import { play } from '../game/sfx';
 import { openSettings } from './start';
 import { COMPANIONS, COMPANIONS_PLANNED, CompanionDef, CompanionSkill } from '../data/companions';
 
-const LOCK_IMG = '<img class="lock-img" src="art/ui/menu/lock.png" alt="locked" draggable="false">';
+const LOCK_IMG = '<img class="lock-img" src="art/ui/menu/lock.webp" alt="locked" draggable="false">';
 
 type Tab = 'hero' | 'gear' | 'party' | 'dreams';
 type GearCat = 'weapon' | 'armour' | 'charm' | 'material';
@@ -224,7 +224,7 @@ export class Ui {
     let body: string;
     if (this.cat === 'material') {
       body = `<div class="card mats">
-        <div class="row gap">${icon('art/icons/sugar_crystal.png', 'mat-ico')}${icon('art/icons/star_shard.png', 'mat-ico')}</div>
+        <div class="row gap">${icon('art/icons/sugar_crystal.webp', 'mat-ico')}${icon('art/icons/star_shard.webp', 'mat-ico')}</div>
         <p class="muted">Materials (Sugar Crystals, Star Shards…) get the same collection grid once gathering and the Forge arrive.</p></div>`;
     } else {
       const slot: SlotId = this.cat === 'armour' ? this.piece : this.cat === 'weapon' ? 'weapon' : 'charm';
@@ -622,6 +622,7 @@ export class Ui {
       ['first_item', m.s.items.length > 0, 'You found gear! Open Gear to see it and put it on.'],
       ['skill_point', m.skillPoints > 0, 'You have a skill point. Spend it in Hero to make a skill stronger.'],
       ['boss_ready', m.bossReady, 'The boss is ready. Tap “Challenge!” when you feel strong enough.'],
+      ['brace', m.bossReady, 'Boss tip: when a boss glows red and winds up, tap the fight to brace. A braced slam barely hurts.'],
       ['fusion', m.s.items.some((i) => !m.isEquipped(i) && m.canFuse(i)), 'Three of a kind! In Gear you can fuse them into one item of a higher tier.'],
       ['pip', m.hasCompanion('pip'), 'Pip joined your party! The little nightlight heals you in fights. Meet Pip in the Party tab.'],
       ['brom', m.hasCompanion('brom'), 'Brom is healed and joins as your tank: he swipes, guards and softens every blow. See Party.'],
@@ -697,7 +698,7 @@ export class Ui {
     modal.hidden = false;
     $('#moon-claim').addEventListener('click', () => {
       const got = this.claimAndShow();
-      modal.innerHTML = `<div class="sheet night"><div class="moon-title"><img class="moon-ico" src="art/ui/menu/moon_gift.png" alt=""><b>The moon left you…</b></div>${got}${this.moonRow()}<button class="btn wide" id="moon-ok">Lovely</button></div>`;
+      modal.innerHTML = `<div class="sheet night"><div class="moon-title"><img class="moon-ico" src="art/ui/menu/moon_gift.webp" alt=""><b>The moon left you…</b></div>${got}${this.moonRow()}<button class="btn wide" id="moon-ok">Lovely</button></div>`;
       $('#moon-ok').addEventListener('click', () => (modal.hidden = true));
     });
   }
@@ -710,7 +711,7 @@ export class Ui {
       .join(' ');
     const modal = $('#modal');
     modal.innerHTML = `<div class="sheet ${res.slept ? 'night' : ''}">
-      <img class="welcome-art" src="art/ui/welcome_back.jpg" alt="" draggable="false">
+      <img class="welcome-art" src="art/ui/welcome_back.webp" alt="" draggable="false">
       <h2 class="banner">${title}</h2>
       <p class="muted">${formatDuration(res.awaySeconds)} away${res.capped ? ` · progress is kept for up to ${res.capHours}h` : ''}</p>
       <div class="rewards">
@@ -733,7 +734,7 @@ export class Ui {
         return;
       }
       const got = this.claimAndShow();
-      modal.innerHTML = `<div class="sheet night"><div class="moon-title"><img class="moon-ico" src="art/ui/menu/moon_gift.png" alt=""><b>The moon left you…</b></div>${got}${this.moonRow()}<button class="btn wide" id="moon-ok">Lovely</button></div>`;
+      modal.innerHTML = `<div class="sheet night"><div class="moon-title"><img class="moon-ico" src="art/ui/menu/moon_gift.webp" alt=""><b>The moon left you…</b></div>${got}${this.moonRow()}<button class="btn wide" id="moon-ok">Lovely</button></div>`;
       $('#moon-ok').addEventListener('click', () => (modal.hidden = true));
     });
   }
