@@ -24,6 +24,7 @@ export class Ui {
   private tab: Tab = 'hero';
   private selected: string | null = null;
   private dirty = true;
+  private lastHtml = '';
   private pointerDown = false;
 
   constructor(private m: GameModel, private c: Combat, private hooks: UiHooks) {
@@ -77,8 +78,11 @@ export class Ui {
     if (!force && (!this.dirty || this.pointerDown)) return;
     this.dirty = false;
     const panel = $('#panel');
+    const html = this.tab === 'hero' ? this.heroTab() : this.tab === 'gear' ? this.gearTab() : this.dreamsTab();
+    if (!force && html === this.lastHtml) return; // nothing visible changed: skip the DOM rebuild
+    this.lastHtml = html;
     const scroll = panel.scrollTop;
-    panel.innerHTML = this.tab === 'hero' ? this.heroTab() : this.tab === 'gear' ? this.gearTab() : this.dreamsTab();
+    panel.innerHTML = html;
     panel.scrollTop = scroll;
   }
 

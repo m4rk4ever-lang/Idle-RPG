@@ -13,6 +13,7 @@ export interface Enemy {
   x: number;
   atkTimer: number;
   slowUntil: number;
+  moving: boolean; // walking on its own (not just carried along by the scrolling world)
 }
 
 export type Phase = 'travel' | 'fight' | 'dead';
@@ -32,7 +33,48 @@ export class Combat extends Emitter {
   bossFight = false;
   bossTimeLeft = 0;
   time = 0;
+  /** True while the hero walks: between fights, and while closing in on the next enemy. */
+  advancing = true;
+  /** How fast the world scrolls past this frame, in px/s (the scene moves the ground at this speed). */
+  scrollSpeed = 0;
+  private scroll = 0;
+  private pending: { t: number; fn: () => void }[] = [];
   private uid = 1;
+
+  /** Where the front enemy stops: its edge just overlapping the hero's front. */
+  static reach(def: MonsterDef): number {
+    return B.world.heroX + B.world.heroFront + (def.w / 2) * B.world.reachOverlap;
+  }
+
+  /** Average time from a group appearing to the first blow, used by the offline simulation. */
+  static approachTime(defs: MonsterDef[]): number {
+    const avg = defs.reduce((a, d) => a + B.world.spawnX + d.w / 2 - Combat.reach(d), 0) / defs.length;
+    return avg / (B.world.heroWalk + B.world.enemyWalk);
+  }
+
+  /** Target x for each enemy: the front one in melee reach, the rest queued behind it. */
+  private slots(): number[] {
+    const out: number[] = [];
+    this.enemies.forEach((e, i) => {
+      if (i === 0) out.push(Combat.reach(e.def));
+      else {
+        const prev = this.enemies[i - 1];
+        out.push(out[i - 1] + ((prev.def.w + e.def.w) / 2) * B.world.queueGap);
+      }
+    });
+    return out;
+  }
+
+  private later(delay: number, fn: () => void): void {
+    this.pending.push({ t: this.time + delay, fn });
+  }
+
+  private runPending(): void {
+    if (!this.pending.length) return;
+    const due = this.pending.filter((p) => p.t <= this.time);
+    this.pending = this.pending.filter((p) => p.t > this.time);
+    for (const p of due) if (this.phase === 'fight') p.fn();
+  }
 
   constructor(private m: GameModel) {
     super();
@@ -48,6 +90,7 @@ export class Combat extends Emitter {
     if (this.enemies.length) this.emit('clear');
     this.enemies = [];
     this.bossFight = false;
+    this.pending = [];
     this.phase = 'travel';
     this.phaseTimer = B.world.travelTime;
   }
@@ -64,6 +107,8 @@ export class Combat extends Emitter {
     }
 
     if (this.phase === 'dead') {
+      this.advancing = false;
+      this.scrollSpeed = 0;
       this.phaseTimer -= dt;
       if (this.phaseTimer <= 0) {
         this.heroHp = st.maxHp;
@@ -76,6 +121,8 @@ export class Combat extends Emitter {
 
     if (this.phase === 'travel') {
       this.heroHp = Math.min(st.maxHp, this.heroHp + st.maxHp * B.hero.healTravel * dt);
+      this.advancing = true;
+      this.scrollSpeed = B.world.heroWalk;
       this.phaseTimer -= dt;
       if (this.phaseTimer <= 0) this.spawn();
       return;
@@ -84,21 +131,34 @@ export class Combat extends Emitter {
     // ---- fight ----
     this.heroHp = Math.min(st.maxHp, this.heroHp + st.maxHp * B.hero.regenFight * dt);
     const w = B.world;
-    this.enemies.forEach((e, i) => {
-      const target = this.heroX + w.meleeReach + i * w.enemySpacing + (e.boss ? 40 : 0);
-      const speed = w.walkSpeed * (this.time < e.slowUntil ? w.slowFactor : 1);
-      if (e.x > target) e.x = Math.max(target, e.x - speed * dt);
-    });
+    this.runPending();
+    if (this.phase !== 'fight') return;
 
+    // The hero walks (the world scrolls) until the front enemy is in reach; enemies also
+    // walk towards their place in the queue. Nobody overshoots their spot.
+    const slots = this.slots();
     const front = this.enemies[0];
-    const inRange = !!front && front.x <= this.heroX + w.meleeReach + (front.boss ? 40 : 0) + 0.5;
+    const frontGap = front ? front.x - slots[0] : 0;
+    this.scroll = frontGap > 0.5 ? Math.min(w.heroWalk * dt, frontGap) : 0;
+    this.advancing = this.scroll > 0;
+    this.enemies.forEach((e, i) => {
+      e.x -= this.scroll;
+      const speed = w.enemyWalk * (this.time < e.slowUntil ? w.slowFactor : 1);
+      const step = Math.min(speed * dt, Math.max(0, e.x - slots[i]));
+      e.x -= step;
+      e.moving = step > 0.01;
+    });
+    this.scrollSpeed = dt > 0 ? this.scroll / dt : 0;
+
+    const inRange = !!front && front.x - slots[0] <= 0.5;
 
     if (inRange) {
       this.heroAtkTimer -= dt;
       if (this.heroAtkTimer <= 0) {
         this.heroAtkTimer = st.interval;
         this.emit('heroAttack');
-        this.hit(front, st.atk, 'attack');
+        // damage lands when the sword does, on whoever is in front by then
+        this.later(w.hitDelay, () => this.enemies[0] && this.hit(this.enemies[0], st.atk, 'attack'));
       }
 
       for (const sk of this.m.activeSkills()) {
@@ -123,9 +183,12 @@ export class Combat extends Emitter {
         if (attacker.atkTimer <= 0) {
           attacker.atkTimer = B.monster.interval;
           this.emit('enemyAttack', attacker);
-          this.heroHp -= attacker.atk;
-          this.emit('heroHit', attacker.atk);
-          if (this.heroHp <= 0) this.heroDie();
+          this.later(w.enemyHitDelay, () => {
+            if (!this.enemies.includes(attacker)) return;
+            this.heroHp -= attacker.atk;
+            this.emit('heroHit', attacker.atk);
+            if (this.heroHp <= 0) this.heroDie();
+          });
         }
       }
     }
@@ -136,6 +199,7 @@ export class Combat extends Emitter {
     }
 
     if (this.phase === 'fight' && this.enemies.length === 0) {
+      this.pending = [];
       this.phase = 'travel';
       this.phaseTimer = B.world.travelTime;
     }
@@ -149,20 +213,25 @@ export class Combat extends Emitter {
       const m = this.m.monster(zone.boss, true);
       this.bossFight = true;
       this.bossTimeLeft = B.boss.timer;
-      this.addEnemy(zone.boss, true, m.hp, m.atk, 0);
+      this.addEnemy(zone.boss, true, m.hp, m.atk, B.world.spawnX + zone.boss.w / 2);
       this.emit('bossStart', zone.boss);
       return;
     }
     const [lo, hi] = zone.group;
     const n = lo + Math.floor(Math.random() * (hi - lo + 1));
+    // line them up just off screen, a little further apart than their queue spots
+    let x = B.world.spawnX;
+    let prevW = 0;
     for (let i = 0; i < n; i++) {
       const def = zone.monsters[Math.floor(Math.random() * zone.monsters.length)];
       const m = this.m.monster(def, false);
-      this.addEnemy(def, false, m.hp, m.atk, i * 110);
+      x += i === 0 ? def.w / 2 : (prevW + def.w) / 2 + 30;
+      prevW = def.w;
+      this.addEnemy(def, false, m.hp, m.atk, x);
     }
   }
 
-  private addEnemy(def: MonsterDef, boss: boolean, hp: number, atk: number, offset: number): void {
+  private addEnemy(def: MonsterDef, boss: boolean, hp: number, atk: number, x: number): void {
     const e: Enemy = {
       uid: this.uid++,
       def,
@@ -170,9 +239,10 @@ export class Combat extends Emitter {
       hp,
       maxHp: hp,
       atk,
-      x: B.world.spawnX + offset,
+      x,
       atkTimer: B.monster.interval * 0.6,
       slowUntil: 0,
+      moving: true,
     };
     this.enemies.push(e);
     this.emit('spawn', e);
@@ -215,6 +285,7 @@ export class Combat extends Emitter {
 
   private heroDie(): void {
     this.phase = 'dead';
+    this.pending = [];
     this.phaseTimer = B.world.respawnTime;
     this.emit('heroDeath');
     const wasBoss = this.bossFight;

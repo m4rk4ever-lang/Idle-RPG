@@ -34,6 +34,7 @@ export class BattleScene extends Phaser.Scene {
   private heroHpBar!: Phaser.GameObjects.Graphics;
   private views = new Map<number, EnemyView>();
   private walkTimer = 0;
+  private scrollSmooth = 0;
   private bossUi!: Phaser.GameObjects.Container;
   private bossName!: Phaser.GameObjects.Text;
   private bossBar!: Phaser.GameObjects.Graphics;
@@ -202,6 +203,8 @@ export class BattleScene extends Phaser.Scene {
   private enemyAttack(e: Enemy) {
     const v = this.views.get(e.uid);
     if (!v) return;
+    this.tweens.killTweensOf(v.sprite);
+    v.sprite.x = 0;
     v.busy = true;
     this.setMonFrame(v, MON_FRAMES.attack);
     this.tweens.add({
@@ -275,7 +278,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private heroHurt() {
-    this.hero.setTint(0xff9aa8);
+    this.hero.setTint(0xffc4cc);
     this.time.delayedCall(90, () => this.hero.clearTint());
     if (!this.heroBusy) {
       this.hero.setFrame(HERO_FRAMES.hit);
@@ -361,22 +364,26 @@ export class BattleScene extends Phaser.Scene {
 
     if (this.shownZone !== this.m.s.zoneIndex) this.buildBackground();
 
-    // parallax: scroll while walking between fights, drift slowly otherwise
-    const walking = this.c.phase === 'travel';
-    const speed = walking ? 220 : 6;
+    // parallax: the ground moves exactly as fast as the world scrolls, so feet don't slide
+    const walking = this.c.phase !== 'dead' && this.c.advancing;
+    this.scrollSmooth += ((walking ? this.c.scrollSpeed : 0) - this.scrollSmooth) * Math.min(1, dt * 14);
+    const speed = this.scrollSmooth + 6; // + a slow dreamy drift
     const factors = [0.05, 0.25, 0.5, 1];
-    this.layers.forEach((l, i) => (l.tilePositionX += (speed * factors[i] * dt) / l.tileScaleX));
+    this.layers.forEach((l, i) => (l.tilePositionX += ((i === 3 ? this.scrollSmooth : speed) * factors[i] * dt) / l.tileScaleX));
 
-    // hero walk cycle
+    // hero walk cycle: contact, passing, contact, passing; one bob per step
     if (walking && !this.heroBusy) {
       this.walkTimer += dt;
-      const step = Math.floor(this.walkTimer / 0.18) % 2;
-      this.hero.setFrame(step ? HERO_FRAMES.walk2 : HERO_FRAMES.walk1);
-      this.hero.y = GROUND_Y - Math.abs(Math.sin(this.walkTimer * 17)) * 4;
+      const STEP = 0.13;
+      const n = Math.floor(this.walkTimer / STEP);
+      const cycle = [HERO_FRAMES.walk1, HERO_FRAMES.idle, HERO_FRAMES.walk2, HERO_FRAMES.idle];
+      this.hero.setFrame(cycle[n % 4]);
+      const f = (this.walkTimer % STEP) / STEP;
+      this.hero.y = GROUND_Y - Math.sin(f * Math.PI) * 5;
     } else if (this.c.phase !== 'dead') {
       this.hero.y = GROUND_Y;
-      if (!this.heroBusy && this.c.phase === 'fight' && this.hero.frame.name === String(HERO_FRAMES.walk1)) this.hero.setFrame(HERO_FRAMES.idle);
-      if (!this.heroBusy && this.c.phase === 'fight' && this.hero.frame.name === String(HERO_FRAMES.walk2)) this.hero.setFrame(HERO_FRAMES.idle);
+      const fr = Number(this.hero.frame.name);
+      if (!this.heroBusy && (fr === HERO_FRAMES.walk1 || fr === HERO_FRAMES.walk2)) this.hero.setFrame(HERO_FRAMES.idle);
     }
     // idle breathing
     const breathe = this.c.phase === 'fight' && !this.heroBusy ? Math.sin(this.time.now / 300) * 0.012 : 0;
@@ -387,15 +394,15 @@ export class BattleScene extends Phaser.Scene {
     this.heroHpBar.clear();
     this.drawBar(this.heroHpBar, B.world.heroX - 45, GROUND_Y + 12, 90, 9, Math.max(0, this.c.heroHp / st.maxHp), 0xff6f91);
 
-    // enemies follow their logical position, hop while walking
+    // enemies follow their logical position, hop while walking on their own
     for (const v of this.views.values()) {
       const e = v.e;
-      const moving = v.root.x - e.x > 0.5;
       v.root.x = e.x;
+      const moving = e.moving;
       if (!v.busy) this.setMonFrame(v, moving ? MON_FRAMES.move : MON_FRAMES.idle);
-      const hop = moving ? Math.abs(Math.sin(this.time.now / 110 + e.uid)) : 0;
-      v.sprite.y = -hop * 10;
-      const squash = moving ? 1 - hop * 0.08 : 1 + Math.sin(this.time.now / 260 + e.uid) * 0.02;
+      const hop = moving ? Math.abs(Math.sin(this.time.now / 140 + e.uid)) : 0;
+      v.sprite.y = -hop * 8;
+      const squash = moving ? 1 - hop * 0.06 : 1 + Math.sin(this.time.now / 260 + e.uid) * 0.02;
       v.sprite.setScale(v.baseScale * (2 - squash), v.baseScale * squash);
       v.hpBar.clear();
       if (!e.boss) this.drawBar(v.hpBar, -32, 8, 64, 7, Math.max(0, e.hp / e.maxHp), 0xff6f91);

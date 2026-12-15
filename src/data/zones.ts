@@ -8,7 +8,7 @@ export interface MonsterDef {
   hp: number; // multiplier on the zone's base monster hp
   atk: number;
   color: number;
-  w: number; // placeholder size
+  w: number; // visible on-screen width in px (placeholder size, melee reach, spacing)
   h: number; // on-screen height in px
   shape: Shape;
 }
@@ -44,10 +44,10 @@ export const ZONES: ZoneDef[] = [
     killsForBoss: 50,
     group: [1, 2],
     monsters: [
-      { id: 'fluffball', name: 'Fluffball', hp: 1, atk: 1, color: 0xf4ecff, w: 80, h: 125, shape: 'blob' },
-      { id: 'sock_puppet', name: 'Sock Puppet', hp: 1.25, atk: 0.85, color: 0xff9ec4, w: 80, h: 145, shape: 'tall' },
+      { id: 'fluffball', name: 'Fluffball', hp: 1, atk: 1, color: 0xf4ecff, w: 132, h: 125, shape: 'blob' },
+      { id: 'sock_puppet', name: 'Sock Puppet', hp: 1.25, atk: 0.85, color: 0xff9ec4, w: 100, h: 145, shape: 'tall' },
     ],
-    boss: { id: 'grand_fluff', name: 'The Grand Fluff', hp: 1, atk: 1, color: 0xbdb6d6, w: 190, h: 255, shape: 'blob' },
+    boss: { id: 'grand_fluff', name: 'The Grand Fluff', hp: 1, atk: 1, color: 0xbdb6d6, w: 236, h: 255, shape: 'blob' },
     itemPrefix: 'Pillowsteel',
     palette: {
       skyTop: 0xffd6ec,
@@ -67,10 +67,10 @@ export const ZONES: ZoneDef[] = [
     killsForBoss: 80,
     group: [1, 3],
     monsters: [
-      { id: 'gummy_bear', name: 'Gummy Bear', hp: 1.1, atk: 1, color: 0x7fe3a0, w: 80, h: 145, shape: 'blob' },
-      { id: 'licorice_snake', name: 'Licorice Snake', hp: 0.9, atk: 1.25, color: 0x4a3550, w: 100, h: 110, shape: 'long' },
+      { id: 'gummy_bear', name: 'Gummy Bear', hp: 1.1, atk: 1, color: 0x7fe3a0, w: 86, h: 145, shape: 'blob' },
+      { id: 'licorice_snake', name: 'Licorice Snake', hp: 0.9, atk: 1.25, color: 0x4a3550, w: 120, h: 110, shape: 'long' },
     ],
-    boss: { id: 'queen_gumdrop', name: 'Queen Gumdrop', hp: 1, atk: 1, color: 0xff6fae, w: 170, h: 250, shape: 'tall' },
+    boss: { id: 'queen_gumdrop', name: 'Queen Gumdrop', hp: 1, atk: 1, color: 0xff6fae, w: 210, h: 250, shape: 'tall' },
     itemPrefix: 'Peppermint',
     palette: {
       skyTop: 0xd8fff0,

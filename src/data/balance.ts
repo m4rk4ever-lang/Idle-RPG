@@ -42,12 +42,16 @@ export const B = {
   boss: { hpMult: 18, atkMult: 2.2, xpMult: 15, dustMult: 20, timer: 30, retryKills: 10, drops: 2 },
 
   world: {
-    heroX: 170,
-    meleeReach: 110,
-    enemySpacing: 100,
-    spawnX: 780,
-    walkSpeed: 170,
-    travelTime: 1.2,
+    heroX: 170, // the hero stays at this screen x; walking scrolls the world instead
+    heroFront: 55, // px from heroX to the hero's front, where sword hits land
+    reachOverlap: 0.8, // share of an enemy's half width that may overlap the hero's front
+    queueGap: 0.8, // waiting enemies stand this share of their widths apart (overlap a bit)
+    spawnX: 780, // just off the right edge of the 720px view
+    heroWalk: 200, // px/s the world scrolls while the hero walks
+    enemyWalk: 60, // px/s enemies walk towards the hero on their own
+    travelTime: 1.0, // walking with nothing on screen after a fight, before the next group appears
+    hitDelay: 0.11, // s between the start of a swing and its damage (matches the windup frame)
+    enemyHitDelay: 0.1,
     respawnTime: 3,
     depthLevelStep: 4, // monster levels added per "Deeper Dream" in the last zone
     slowFactor: 0.6,

@@ -1,5 +1,6 @@
 import { B } from '../data/balance';
 import { GameModel, Report, emptyReport } from './model';
+import { Combat } from './combat';
 import { isSleepAbsence } from './time';
 
 export interface OfflineResult {
@@ -33,7 +34,7 @@ export function killRate(m: GameModel): number {
   const avgAtk = zone.monsters.reduce((a, d) => a + m.monster(d, false).atk, 0) / zone.monsters.length;
   const { groupDps } = dps(m, group);
   const fightTime = (avgHp * group) / groupDps;
-  const walkIn = (B.world.spawnX - B.world.heroX - B.world.meleeReach) / B.world.walkSpeed;
+  const walkIn = Combat.approachTime(zone.monsters);
   let cycle = fightTime + walkIn + B.world.travelTime;
   const dmgTaken = (avgAtk / B.monster.interval) * fightTime;
   const regen = m.stats.maxHp * B.hero.regenFight * fightTime;
